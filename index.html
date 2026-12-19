@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Points One Cup</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: four friends settling a 2v2 bet between holes
+   IDEA the clubhouse scorer's pad: partners change every six, points tallied, money settled at the bar
+   PICTURE the live bar: four players' points and dollars, current teams and carryover underneath
+   COLOUR white ground, fairway-green ink; team colours for the current six (blue vs orange); green/red money
+   TYPE Barlow Condensed for numbers and names + Inter for text
+   LAYOUT live standings on top, tabs below: Play, Card, Money, Setup, Rules; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1712);--ink:light-dark(#10261d,#e6f0ea);--mute:light-dark(#566a60,#9fb3a9);--line:light-dark(#dde5e0,#22362c);--panel:light-dark(#f2f6f3,#13241b);--ta:light-dark(#1f6feb,#5b9dff);--tb:light-dark(#d9480f,#ff8a4c);--up:light-dark(#0f7a3d,#4fd08a);--dn:light-dark(#c92a2a,#ff6b6b)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ta);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--ink);color:var(--bg);padding:16px 0 16px}
+.top h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.top .sub{font-size:14px;opacity:.75}
+.stand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.pc{background:color-mix(in srgb,var(--bg) 10%,transparent);border-radius:12px;padding:8px 10px}
+.pc .n{font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .pts{font-size:clamp(30px,8vw,46px);line-height:1}
+.pc .usd{font-size:20px}
+.pc .meta{font-size:12px;opacity:.75}
+.live{margin-top:10px;font-size:14px;display:grid;gap:2px}
+@media(max-width:520px){.stand{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs a{flex:1;text-align:center;padding:12px 8px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a.on{color:var(--ink);border-bottom-color:var(--ink)}
+section{padding:16px 0 30px}
+h2{font-size:24px;line-height:1.1;margin:0 0 10px}
+h3{font-size:19px;margin:18px 0 6px}
+.note{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+.muted{color:var(--mute);font-size:13px}
+/* play */
+.holehd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border-radius:12px;padding:10px}
+.holehd .num{font-size:40px;line-height:1}
+.holehd .meta{text-align:center;font-size:14px;color:var(--mute)}
+.nav2{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px}
+.strip{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;margin:10px 0}
+.strip button{border:0;height:32px;border-radius:4px;background:var(--panel);font-size:12px;font-weight:600;padding:0}
+.strip button.done{background:color-mix(in srgb,var(--ink) 18%,var(--panel))}
+.strip button.cur{background:var(--ink);color:var(--bg)}
+.tm{margin-top:8px;border-left:4px solid var(--c);padding-left:10px}
+.tm .lbl{font-size:13px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 52px 56px 52px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pl .who{font-size:23px;line-height:1.05}
+.pl .who small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.pl .sc{font-size:34px;text-align:center}
+.pl button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:600}
+.res{margin-top:12px;background:var(--panel);border-radius:12px;padding:10px 12px;font-size:15px;display:grid;gap:4px}
+.saved{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.h{font-weight:700}
+tr.sum td{background:var(--panel);font-weight:700}
+tr.seg td{background:var(--panel);font-size:13px;text-align:left;color:var(--mute);font-weight:600}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;vertical-align:super;margin-left:1px;opacity:.7}
+.card .ps,#card .ps{border-left:2px solid var(--line)}.pos{color:var(--up);font-weight:700}.neg{color:var(--dn);font-weight:700}
+/* setup */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fld input,.fld select{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.tg input[type=checkbox]{width:24px;height:24px}
+.chk{display:flex;gap:16px;flex-wrap:wrap;padding:6px 0}
+.chk label{display:flex;gap:6px;align-items:center;min-height:44px}
+.chk input{width:22px;height:22px}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.cg input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules li{margin:4px 0}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div style="display:flex;align-items:center;gap:14px"><img src="club.png" id="crest0" onerror="this.style.display='none'" alt="North Shore Country Club" width="72" height="72" style="flex:none;width:clamp(52px,12vw,76px);height:auto;border-radius:50%;background:#fff"><div>
+  <h1 class="cond">Two Points One Cup</h1>
+  <div class="sub">North Shore Country Club, Glen Head · 2v2, partners rotate every six</div></div></div>
+  <div class="stand" id="stand"></div>
+  <div class="live" id="live"></div>
+</div></header>
+<nav class="tabs" aria-label="Sections"><div class="wrap">
+  <a href="#setup" data-t="setup">Setup</a><a href="#play" data-t="play">Play</a><a href="#card" data-t="card">Card</a><a href="#money" data-t="money">Money</a><a href="#rules" data-t="rules">Rules</a>
+</div></nav>
+<div class="wrap"><div id="rbar" class="note" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"></div><p class="note" id="note">Connecting…</p></div>
+<div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
+  <div style="display:flex;align-items:center;gap:12px"><img src="club.png" onerror="this.style.display='none'" alt="" width="56" height="56" style="border-radius:50%;background:#fff"><h1 class="cond" style="margin:0;font-size:32px">Two Points One Cup</h1></div>
+  <h2 class="cond" style="margin-top:20px">Join a round</h2>
+  <div class="fld"><label for="gcode">Round code</label><input id="gcode" autocapitalize="characters" maxlength="6" placeholder="e.g. K7PQ"></div>
+  <button class="btn" id="gjoin" style="margin-top:10px;width:100%">Join round</button>
+  <h2 class="cond" style="margin-top:28px">Or start a new one</h2>
+  <div class="fld"><label for="gpin">Scorer PIN (optional, 4 digits)</label><input id="gpin" inputmode="numeric" maxlength="4" placeholder="Leave blank so anyone can enter scores"></div>
+  <button class="btn" id="gnew" style="margin-top:10px;width:100%;background:var(--ink);color:var(--bg)">Start new round</button>
+  <p class="muted" id="gmsg" style="margin-top:12px"></p>
+</div></div>
+<main class="wrap">
+<section id="v-play">
+  <div class="holehd"><button class="nav2" id="prev" aria-label="Previous hole">‹</button><div class="meta"><div class="num cond" id="hn">Hole 1</div><span id="hm"></span></div><button class="nav2" id="next" aria-label="Next hole">›</button></div>
+  <div class="strip" id="strip"></div>
+  <div id="entry"></div>
+  <div class="res" id="res"></div>
+  <div class="saved" id="saved"></div>
+</section>
+<section id="v-card" hidden>
+  <h2 class="cond">Card</h2>
+  <p class="muted" style="margin:0 0 8px">Each player has a Score column (gross, with dots on stroke holes, in this six's team colour) and a Pts column (points won on that hole). Carry shows any carryover going into the next hole.</p>
+  <div class="scroll"><table id="card"></table></div>
+  <h3 class="cond">Stroke play: front, back, total</h3>
+  <p class="muted" style="margin:0 0 8px" id="spnote">Gross and net (stroke-play strokes in brackets). With around the world on, $ is each player's result for that segment against the other three. A number in brackets after the gross means holes played so far.</p>
+  <div class="scroll"><table id="sp"></table></div>
+</section>
+<section id="v-money" hidden>
+  <h2 class="cond">Money</h2>
+  <div class="scroll"><table id="mtab"></table></div>
+  <div id="sixbox"></div>
+  <h3 class="cond">Easiest way to settle</h3>
+  <div id="settle"></div>
+  <div id="awbox"></div>
+</section>
+<section id="v-setup" hidden>
+  <h2 class="cond">Setup</h2>
+  <h3 class="cond">Players and strokes (off the low man, from GHIN)</h3>
+  <p class="muted" style="margin:0 0 8px">Low man at 0. Leave the stroke-play column blank to use the same strokes as match play.</p>
+  <div id="players" style="display:grid;gap:8px"></div>
+  <h3 class="cond">Stakes</h3>
+  <div class="grid2">
+    <div class="fld"><label for="rp">Dollars per point</label><input id="rp" type="number" inputmode="decimal" min="0" step="0.5"></div>
+    <div class="fld"><label for="ra">Dollars per around-the-world bet</label><input id="ra" type="number" inputmode="decimal" min="0" step="0.5"></div>
+  </div>
+  <h3 class="cond">Games</h3>
+  <div class="tg"><label for="third">Third point: the team with the hole's highest individual net loses a point</label><input type="checkbox" id="third"></div>
+  <div class="tg"><label for="bird">Below-par bonus: birdie +1 point, eagle +6, double eagle or hole in one +10</label><input type="checkbox" id="bird"></div>
+  <div class="fld" style="margin-top:10px"><label for="carry">Carryovers when both points tie</label><select id="carry"><option value="one">On: par takes 1 carryover, birdie 2, eagle 3 (bogey takes none)</option><option value="off">No carryovers</option></select></div>
+  <div class="tg"><label for="aw">Stroke play around the world (each player vs each of the other three)</label><input type="checkbox" id="aw"></div>
+  <div class="chk" id="awsegs"><label><input type="checkbox" id="awF"> Front 9</label><label><input type="checkbox" id="awB"> Back 9</label><label><input type="checkbox" id="awT"> Total 18</label></div>
+  <h3 class="cond">Teams for each six</h3>
+  <div class="fld"><label for="start">Starting hole</label><select id="start"><option value="1">Hole 1</option><option value="10">Hole 10</option></select></div>
+  <div id="teams" style="display:grid;gap:10px;margin-top:10px"></div>
+  <p class="muted" id="teamnote"></p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px">
+    <button class="btn" id="newround">New round (reset everything)</button>
+    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear all scores, names and settings?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
+  </div>
+</section>
+<section id="v-rules" hidden>
+  <h2 class="cond">Rules</h2>
+  <div class="rules" id="rules"></div>
+</section>
+</main>
+<script src="config.js"></script>
+<script>
+window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $=s=>document.querySelector(s);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let fs=null;
+try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+const url=new URL(location.href);
+let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function go(c){url.searchParams.set('r',c);location.href=url.toString()}
+async function boot(){
+  if(!fs){window.__fbResolve();return}
+  if(!code){
+    $('#gate').hidden=false;const last=ls.get('2p1c-last');if(last)$('#gcode').value=last;
+    $('#gjoin').onclick=async()=>{const c=$('#gcode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#gmsg').textContent='Enter the 4-character code.';return}
+      const d=await getDoc(doc(fs,'rounds',c)).catch(()=>null);if(!d||!d.exists()){$('#gmsg').textContent='No round with that code. Check it, or start a new one.';return}go(c)};
+    $('#gnew').onclick=async()=>{const pin=$('#gpin').value.trim();if(pin&&!/^\d{4}$/.test(pin)){$('#gmsg').textContent='The PIN must be 4 digits, or leave it blank.';return}
+      const c=mkCode();const data={created:Date.now()};if(pin){data.pin=await sha(c+':'+pin);ls.set('2p1c-pin-'+c,data.pin)}
+      await setDoc(doc(fs,'rounds',c),data).catch(e=>{$('#gmsg').textContent='Couldn\'t create the round: '+e.message});go(c)};
+    return}
+  ls.set('2p1c-last',code);
+  const ref=doc(fs,'rounds',code);
+  let pinHash=null,unlocked=false;
+  const first=await getDoc(ref).catch(()=>null);
+  if(first&&first.exists()){pinHash=first.data().pin||null}
+  unlocked=!pinHash||ls.get('2p1c-pin-'+code)===pinHash;
+  const bar=$('#rbar');bar.style.display='flex';
+  const share=url.origin+url.pathname+'?r='+code;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
+    $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Two Points One Cup',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
+    $('#oth').onclick=()=>{url.searchParams.delete('r');location.href=url.toString()};
+    const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('2p1c-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
+  drawBar();
+  window.claude={use:async n=>{
+    if(n==='user')return{can:async()=>unlocked};
+    if(n!=='db')return null;
+    return{doc:()=>({
+      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}await setDoc(ref,data,{merge:true})},
+      onSnapshot:(cb,err)=>onSnapshot(ref,s=>cb({exists:s.exists()&&Array.isArray((s.data()||{}).players),data:()=>s.data()}),err)})}
+  }};
+  window.__fbResolve();
+}
+boot();
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E=()=>Array(18).fill(null);
+const DEF={players:[{name:'Ed',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0},{name:'Player 4',strokes:0}],
+  pctMatch:100,pctStroke:100,bird:false,ratePoint:1,rateAW:5,third:false,carry:'one',aw:false,awF:true,awB:true,awT:true,start:1,teams:[1,2,3],
+  course:{par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]},scores:[E(),E(),E(),E()]};
+let first0=false,S=JSON.parse(JSON.stringify(DEF)),hole=1,db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,tab='play';
+try{hole=+localStorage.getItem('h2p1c')||1}catch(e){}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const nm=i=>esc(S.players[i].name||('Player '+(i+1)));
+const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
+const sp=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'0';
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+/* play order and sixes */
+const order=()=>{const s=+S.start===10?10:1;return Array.from({length:18},(_,i)=>((s-1+i)%18)+1)};
+const segOf=h=>Math.floor(order().indexOf(h)/6);
+const segHoles=k=>order().slice(k*6,k*6+6);
+const segLabel=k=>{const hs=segHoles(k);return hs[0]+'–'+hs[5]};
+const teamsFor=k=>{const p=S.teams[k]||1,A=[0,p],B=[1,2,3].filter(x=>x!==p);return[A,B]};
+const pairName=k=>{const[A,B]=teamsFor(k);return A.map(nm).join(' & ')+' vs '+B.map(nm).join(' & ')};
+/* strokes */
+const clampS=v=>Math.max(0,Math.min(54,Math.round(+v||0)));
+const allocM=()=>S.players.map(p=>clampS(p.strokes));
+const allocS=()=>S.players.map(p=>clampS(p.strokesSP==null||p.strokesSP===''?p.strokes:p.strokesSP));
+const onHole=(k,h)=>{const si=S.course.si[h-1];return Math.floor(k/18)+(si<=k%18?1:0)};
+const netM=(i,h)=>{const g=S.scores[i][h-1];return g==null?null:g-onHole(allocM()[i],h)};
+const netS=(i,h)=>{const g=S.scores[i][h-1];return g==null?null:g-onHole(allocS()[i],h)};
+const done=h=>S.scores.every(r=>r[h-1]!=null);
+/* match engine: walk holes in play order */
+function engine(){
+  const res={},pts=[0,0,0,0];let c=0,stop=null;
+  for(const h of order()){
+    if(!done(h)){if(stop==null)stop=h;res[h]={pending:true,carryIn:c};continue}
+    if(stop!=null){res[h]={blocked:stop};continue}
+    const k=segOf(h),[A,B]=teamsFor(k),n=[0,1,2,3].map(i=>netM(i,h)),par=S.course.par[h-1];
+    const ta=n[A[0]]+n[A[1]],tb=n[B[0]]+n[B[1]];
+    const p1=ta<tb?'A':tb<ta?'B':null;
+    const lo=Math.min(...n),los=[0,1,2,3].filter(i=>n[i]===lo);
+    const p2=los.every(i=>A.includes(i))?'A':los.every(i=>B.includes(i))?'B':null;
+    let p3=null,hi=null,his=[];
+    if(S.third){hi=Math.max(...n);his=[0,1,2,3].filter(i=>n[i]===hi);p3=his.every(i=>A.includes(i))?'A':his.every(i=>B.includes(i))?'B':null}
+    const und=T=>Math.max(0,...T.map(i=>par-S.scores[i][h-1]));
+    const bval=i=>{const g=S.scores[i][h-1],u=par-g;return g===1||u>=3?10:u===2?6:u===1?1:0};
+    const bsum=T=>T.reduce((a,i)=>a+bval(i),0);
+    const wonA=p1==='A'||p2==='A'||p3==='B',wonB=p1==='B'||p2==='B'||p3==='A';
+    const bA=S.bird&&wonA?bsum(A):0,bB=S.bird&&wonB?bsum(B):0;
+    const bwho=T=>T.filter(i=>par-S.scores[i][h-1]>0);
+    const teamOf=t=>t==='A'?A:B,other=t=>t==='A'?B:A;
+    const best=T=>Math.max(...T.map(i=>par-S.scores[i][h-1]));
+    const capOf=T=>{const d=best(T);return d<0?0:1+d};
+    const nA=(p1==='A')+(p2==='A')+(p3==='B'),nB=(p1==='B')+(p2==='B')+(p3==='A'),hw=nA>nB?'A':nB>nA?'B':null;
+    const cmA=S.carry==='off'||hw!=='A'?0:Math.min(c,capOf(A)),cmB=S.carry==='off'||hw!=='B'?0:Math.min(c,capOf(B));
+    const mA=1+cmA,mB=1+cmB,hp=[0,0,0,0],carryIn=c;
+    const mOf=t=>t==='A'?mA:mB;
+    let note='',used=0;
+    if(!p1&&!p2&&!p3&&!bA&&!bB){if(S.carry==='off')note=`All points tied: push`;else{c=c+1;note='All points tied: carry over'}}
+    else{const give=(t,v)=>teamOf(t).forEach(i=>hp[i]+=v*mOf(t));
+      if(p1)give(p1,1);if(p2)give(p2,1);if(p3)give(p3==='A'?'B':'A',1);if(bA)give('A',bA);if(bB)give('B',bB);
+      used=Math.max(wonA||bA?cmA:0,wonB||bB?cmB:0);c=Math.max(0,c-used);
+      if(carryIn&&!used)note=hw?'No gross par or better from the team that won the hole: carryover stays in the bank':'Points split, nobody won the hole: carryover stays in the bank'}
+    const cm=used,mult=1+used,wu=Math.max(0,...[...new Set([wonA&&'A',wonB&&'B'].filter(Boolean))].map(t=>best(teamOf(t)))),cap=1+wu;
+    hp.forEach((v,i)=>pts[i]+=v);
+    res[h]={A,B,n,ta,tb,p1,p2,p3,lo,los,hi,his,mult,cm,cap,wu,bA,bB,bwA:bwho(A),bwB:bwho(B),carryIn,carryOut:c,hp,note};
+  }
+  return{res,pts,carry:c,stop};
+}
+const nextMult=c=>1+(S.carry==='one'?Math.min(c,1):c);
+const nextTxt=c=>`${nextMult(c)} per point with a par${c>1?`, ${Math.min(c,2)+1} with a birdie`:''} (winners need par or better)`;
+/* around the world */
+function aw(){
+  const segs=[['F','Front 9',1,9],['B','Back 9',10,18],['T','Total 18',1,18]].filter(s=>S['aw'+s[0]]);
+  const money=[0,0,0,0],rows=[],r=+S.rateAW||0,segMoney={};
+  for(const [key,lbl,a,z] of segs){
+    const tot=[0,1,2,3].map(i=>{let s=0,t=0;for(let h=a;h<=z;h++){const v=netS(i,h);if(v!=null){s+=v;t++}}return{s,t,full:t===z-a+1}});const sm=segMoney[key]=[0,0,0,0];
+    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){
+      const fin=tot[i].full&&tot[j].full,d=tot[i].s-tot[j].s;let st;
+      if(fin){if(d<0){money[i]+=r;money[j]-=r;sm[i]+=r;sm[j]-=r;st=`${nm(i)} wins`}else if(d>0){money[j]+=r;money[i]-=r;sm[j]+=r;sm[i]-=r;st=`${nm(j)} wins`}else st='Tied, push'}
+      else{const th=Math.min(tot[i].t,tot[j].t);st=th?(d?`${d<0?nm(i):nm(j)} ${Math.abs(d)} up (in progress)`:'Even (in progress)'):'Not started'}
+      rows.push({lbl,i,j,st,fin})}
+  }
+  return{money,rows,segs,segMoney}
+}
+function settle(net){
+  const cr=[],db2=[];net.forEach((v,i)=>{const x=Math.round(v*100)/100;if(x>0)cr.push([i,x]);else if(x<0)db2.push([i,-x])});
+  cr.sort((a,b)=>b[1]-a[1]);db2.sort((a,b)=>b[1]-a[1]);const out=[];let a=0,b=0;
+  while(a<db2.length&&b<cr.length){const m=Math.min(db2[a][1],cr[b][1]);out.push(`${nm(db2[a][0])} pays ${nm(cr[b][0])} ${fmt(m).replace('+','')}`);db2[a][1]-=m;cr[b][1]-=m;if(db2[a][1]<0.005)a++;if(cr[b][1]<0.005)b++}
+  return out}
+function all(){const e=engine(),w=S.aw?aw():{money:[0,0,0,0],rows:[],segs:[]},rp=+S.ratePoint||0;
+  const sixes=[0,1,2].map(k=>{const[A,B]=teamsFor(k);let a=0,b=0,n=0;segHoles(k).forEach(h=>{const r=e.res[h];if(r&&r.hp){a+=r.hp[A[0]];b+=r.hp[B[0]];n++}});return{k,A,B,a,b,n}});
+  const mm=[0,0,0,0];sixes.forEach(x=>{const d=(x.a-x.b)*rp;x.A.forEach(i=>mm[i]+=d);x.B.forEach(i=>mm[i]-=d)}),tot=mm.map((v,i)=>v+w.money[i]);return{e,w,mm,tot,sixes}}
+/* render */
+function render(){
+  const {e,w,mm,tot,sixes}=all();
+  $('#stand').innerHTML=[0,1,2,3].map(i=>`<div class="pc"><div class="n cond">${nm(i)}</div><div class="pts cond">${e.pts[i]}</div><div class="usd cond" style="color:${tot[i]>0.004?'var(--up)':tot[i]<-0.004?'var(--dn)':'inherit'}">${fmt(tot[i])}</div><div class="meta">${S.aw?`points ${fmt(mm[i])} · AW ${fmt(w.money[i])}`:'points'}</div></div>`).join('');
+  const thru=order().filter(h=>e.res[h]&&e.res[h].hp).length,nxt=e.stop||null,k=nxt?segOf(nxt):2;
+  const cx=sixes[k],cur=nxt?`Now: holes ${segLabel(k)} · <span>${cx.A.map(nm).join(' & ')} ${cx.a} – ${cx.b} ${cx.B.map(nm).join(' & ')}</span>`:'Round complete';
+  const car=e.carry&&nxt?` · <b>${e.carry} carryover${e.carry>1?'s':''}: hole ${nxt} worth ${nextTxt(e.carry)}</b>`:'';
+  $('#live').innerHTML=`<div>${cur}${car}</div><div style="opacity:.7;font-size:13px">Thru ${thru} · $${+S.ratePoint||0} a point${S.aw?` · $${+S.rateAW||0} per around-the-world bet`:''}${S.third?' · third point on':''}</div>`;
+  renderTabs();renderPlay(e);renderCard(e,sixes,w);renderMoney(e,w,mm,tot,sixes);renderSetup();renderRules();
+}
+function renderTabs(){document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));['play','card','money','setup','rules'].forEach(t=>$('#v-'+t).hidden=t!==tab)}
+function renderPlay(e){
+  const h=hole,k=segOf(h),[A,B]=teamsFor(k),am=allocM(),r=e.res[h]||{};
+  $('#hn').textContent='Hole '+h;$('#hm').textContent=`Par ${S.course.par[h-1]} · SI ${S.course.si[h-1]} · six ${k+1} (holes ${segLabel(k)})`;
+  $('#strip').innerHTML=order().map(x=>`<button data-go="${x}" class="${x===h?'cur':done(x)?'done':''}" aria-label="Hole ${x}">${x}</button>`).join('');
+  const row=i=>{const g=S.scores[i][h-1],s=onHole(am[i],h);return `<div class="pl"><div class="who cond">${nm(i)}<small>${s?'gets '+s+' here':'no stroke'}${g!=null?' · net '+(g-s):''}</small></div>
+    <button data-i="${i}" data-op="-1" aria-label="${nm(i)} minus one" ${canWrite?'':'disabled'}>−</button><div class="sc cond">${g==null?'·':g}</div><button data-i="${i}" data-op="1" aria-label="${nm(i)} plus one" ${canWrite?'':'disabled'}>+</button></div>`};
+  $('#entry').innerHTML=`<div class="tm" style="--c:var(--ta)"><div class="lbl">Team blue</div>${A.map(row).join('')}</div><div class="tm" style="--c:var(--tb)"><div class="lbl">Team orange</div>${B.map(row).join('')}</div>`;
+  let t='';
+  if(r.hp){const tn=x=>x==='A'?`<span style="color:var(--ta)">${A.map(nm).join(' & ')}</span>`:`<span style="color:var(--tb)">${B.map(nm).join(' & ')}</span>`;
+    const w=r.mult>1?` (worth ${r.mult} each)`:'';
+    const bn=u=>['','Birdie','Eagle','Double eagle','Condor'][u]||u+' under';
+    if(r.cm)t+=`<div><b>Carryover: every point ×${r.mult}</b>${S.carry==='one'?` · ${r.cm} of ${r.carryIn} carryover${r.carryIn>1?'s':''} used${r.wu?` (birdie or better lets the winner take ${r.cap})`:''}`:''}</div>`;
+    [['A',r.bA,r.bwA],['B',r.bB,r.bwB]].forEach(([x,b,who])=>{if(b)t+=`<div><b>Below par:</b> ${who.map(i=>`${nm(i)} ${S.scores[i][h-1]===1?'hole in one':bn(S.course.par[h-1]-S.scores[i][h-1]).toLowerCase()}`).join(', ')} · ${tn(x)} +${b} point${b>1?'s':''}${r.mult>1?` (worth ${b*r.mult})`:''}</div>`});
+    t+=`<div><b>Team net:</b> ${r.ta} vs ${r.tb} · ${r.p1?tn(r.p1)+' win'+w:'tied'}</div>`;
+    t+=`<div><b>Low net:</b> ${r.los.map(nm).join(', ')} (${r.lo}) · ${r.p2?tn(r.p2)+' win'+w:'tied across teams, push'}</div>`;
+    if(S.third)t+=`<div><b>High net:</b> ${r.his.map(nm).join(', ')} (${r.hi}) · ${r.p3?tn(r.p3==='A'?'B':'A')+' win'+w:'tied across teams, push'}</div>`;
+    if(r.note)t+=`<div><b>${r.note}</b>${r.carryOut?` · next hole worth ${nextTxt(r.carryOut)}`:''}</div>`;
+    else if(r.carryOut)t+=`<div class="muted">${r.carryOut} carryover${r.carryOut>1?'s':''} still banked for the next hole.</div>`;
+    t+=`<div class="muted">This hole: ${[0,1,2,3].map(i=>`${nm(i)} ${r.hp[i]}`).join(' · ')}</div>`}
+  else if(r.blocked)t=`<div>Enter hole ${r.blocked} first: carryovers run in play order.</div>`;
+  else t=`<div class="muted">${r.carryIn?`<b>${r.carryIn} carryover${r.carryIn>1?'s':''} riding: each point on this hole is worth ${nextTxt(r.carryIn)}.</b> `:''}Enter all four scores to settle the hole.</div>`;
+  $('#res').innerHTML=t;
+}
+function renderCard(e,sixes,w){
+  const am=allocM(),P4=[0,1,2,3],rp=+S.ratePoint||0;
+  const hd=`<thead><tr><th rowspan="2">Hole</th><th rowspan="2">Par</th>${P4.map(i=>`<th colspan="2" class="ps" style="color:var(--ink)">${nm(i)}</th>`).join('')}<th rowspan="2">Carry</th></tr><tr>${P4.map(i=>`<th class="ps">Score</th><th>Pts</th>`).join('')}</tr></thead>`;
+  let b='',sum=[0,0,0,0];
+  order().forEach((h,idx)=>{
+    const k=Math.floor(idx/6);
+    if(idx%6===0){const[A,B]=teamsFor(k);b+=`<tr class="seg"><td colspan="11">Six ${k+1}, holes ${segLabel(k)}: <span style="color:var(--ta)">${A.map(nm).join(' & ')}</span> vs <span style="color:var(--tb)">${B.map(nm).join(' & ')}</span></td></tr>`}
+    const r=e.res[h]||{},[A]=teamsFor(k);
+    b+=`<tr><td class="h">${h}</td><td>${S.course.par[h-1]}</td>${P4.map(i=>{const g=S.scores[i][h-1],v=r.hp?r.hp[i]:null;if(v!=null)sum[i]+=v;
+      return `<td class="ps" style="color:${A.includes(i)?'var(--ta)':'var(--tb)'}">${g==null?'·':g}${'<span class="dot"></span>'.repeat(onHole(am[i],h))}</td><td class="${v<0?'neg':v>0?'pos':''}">${v==null?'':v}</td>`}).join('')}<td>${r.hp&&r.carryOut?r.carryOut:''}</td></tr>`;
+    if(idx%6===5){const x=sixes[k],d=x.a-x.b,tA=x.A.map(nm).join(' & '),tB=x.B.map(nm).join(' & ');
+      const pp=P4.map(i=>x.A.includes(i)?x.a:x.b),$$=P4.map(i=>(x.A.includes(i)?d:-d)*rp);
+      b+=`<tr class="sum"><td colspan="2">Six ${k+1}</td>${P4.map(i=>`<td class="ps ${cls(x.n?$$[i]:0)}">${x.n?fmt($$[i]):''}</td><td>${x.n?pp[i]:''}</td>`).join('')}<td></td></tr>`;
+      b+=`<tr class="seg"><td colspan="11">${!x.n?'Not started':`<span style="color:var(--ta)">${tA}</span> ${x.a} – ${x.b} <span style="color:var(--tb)">${tB}</span> · ${d===0?'all square':`${d>0?tA:tB} +${Math.abs(d)}: ${fmt(Math.abs(d)*rp).replace('+','')} each`}${x.n<6?` (thru ${x.n})`:''}`}</td></tr>`}
+  });
+  b+=`<tr class="sum"><td colspan="2">Points</td>${P4.map(i=>`<td class="ps"></td><td>${sum[i]}</td>`).join('')}<td></td></tr>`;
+  $('#card').innerHTML=hd+'<tbody>'+b+'</tbody>';
+  /* stroke play: gross, net, $ */
+  const segs=[['F','Front 9',1,9],['B','Back 9',10,18],['T','Total 18',1,18]];
+  const ag=allocS();
+  const val=(i,a,z,f)=>{let s=0,c=0;for(let h=a;h<=z;h++){const v=f(i,h);if(v!=null){s+=v;c++}}return c?{s,c}:null};
+  let t=`<thead><tr><th rowspan="2" style="text-align:left">Stroke play</th>${P4.map(i=>`<th colspan="${S.aw?3:2}" class="ps" style="color:var(--ink)">${nm(i)} <span class="muted">(${ag[i]})</span></th>`).join('')}</tr><tr>${P4.map(()=>`<th class="ps">Gross</th><th>Net</th>${S.aw?'<th>$</th>':''}`).join('')}</tr></thead><tbody>`;
+  for(const [key,lbl,a,z] of segs){const on=S.aw&&S['aw'+key],sm=(w.segMoney||{})[key];
+    t+=`<tr><td style="text-align:left" class="h">${lbl}</td>${P4.map(i=>{const g=val(i,a,z,(p,h)=>S.scores[p][h-1]),n=val(i,a,z,netS),full=g&&g.c===z-a+1;
+      return `<td class="ps">${g?g.s:'·'}${g&&!full?`<span class="muted"> (${g.c})</span>`:''}</td><td>${n?n.s:'·'}</td>${S.aw?`<td class="${on&&sm?cls(sm[i]):''}">${on?(sm?fmt(sm[i]):'$0'):'–'}</td>`:''}`}).join('')}</tr>`}
+  if(S.aw)t+=`<tr class="sum"><td style="text-align:left">AW total</td>${P4.map(i=>`<td class="ps"></td><td></td><td class="${cls(w.money[i])}">${fmt(w.money[i])}</td>`).join('')}</tr>`;
+  $('#sp').innerHTML=t+'</tbody>';
+}
+function renderMoney(e,w,mm,tot,sixes){
+  $('#mtab').innerHTML=`<thead><tr><th style="text-align:left">Player</th><th>Points</th><th>Points $</th>${S.aw?'<th>Around the world</th>':''}<th>Total</th></tr></thead><tbody>${[0,1,2,3].map(i=>`<tr><td style="text-align:left" class="cond">${nm(i)}</td><td>${e.pts[i]}</td><td class="${cls(mm[i])}">${fmt(mm[i])}</td>${S.aw?`<td class="${cls(w.money[i])}">${fmt(w.money[i])}</td>`:''}<td class="${cls(tot[i])}"><b>${fmt(tot[i])}</b></td></tr>`).join('')}</tbody>`;
+  const rp=+S.ratePoint||0;
+  const sx=sixes.map(x=>{const d=x.a-x.b,tA=x.A.map(nm).join(' & '),tB=x.B.map(nm).join(' & ');
+    const res=!x.n?'not started':d===0?'all square':`${d>0?tA:tB} +${Math.abs(d)} → ${fmt(Math.abs(d)*rp).replace('+','')} each from ${d>0?tB:tA}`;
+    return `<div style="font-size:15px;padding:3px 0"><b>Holes ${segLabel(x.k)}:</b> <span style="color:var(--ta)">${tA}</span> ${x.a} – ${x.b} <span style="color:var(--tb)">${tB}</span> · ${res}${x.n&&x.n<6?` (thru ${x.n})`:''}</div>`}).join('');
+  $('#sixbox').innerHTML=`<h3 class="cond">Points by six</h3>${sx}<p class="muted">Each six is its own match: the team ahead wins the point difference × $${rp}, and each partner wins or pays that amount.</p>`;
+  const s=settle(tot);
+  $('#settle').innerHTML=s.length?s.map(x=>`<div style="font-size:17px;padding:4px 0">${x}</div>`).join('')+'<p class="muted">Based on everything entered so far; updates live as scores come in.</p>':'<p class="muted">Nobody owes anything yet.</p>';
+  if(S.aw){const bySeg={};w.rows.forEach(r=>{(bySeg[r.lbl]=bySeg[r.lbl]||[]).push(r)});
+    $('#awbox').innerHTML=`<h3 class="cond">Around the world (net stroke play)</h3>`+(w.segs.length?Object.entries(bySeg).map(([l,rs])=>`<div style="margin:6px 0 10px"><b>${l}</b>${rs.map(r=>`<div style="font-size:15px">${nm(r.i)} v ${nm(r.j)}: ${r.st}</div>`).join('')}</div>`).join(''):'<p class="muted">Pick front, back or total in Setup.</p>')}
+  else $('#awbox').innerHTML='';
+}
+function renderSetup(){
+  const ae=document.activeElement&&document.activeElement.id;
+  const pg='display:grid;grid-template-columns:minmax(0,1fr) 84px 84px;gap:8px;align-items:center';
+  $('#players').innerHTML=`<div style="${pg};font-size:13px;color:var(--mute)"><span>Player</span><span style="text-align:center">Match strokes</span><span style="text-align:center">Stroke play</span></div>`+[0,1,2,3].map(i=>`<div class="fld" style="${pg}"><input id="n${i}" aria-label="Player ${i+1} name" data-k="name" data-i="${i}" value="${esc(S.players[i].name)}" maxlength="20"><input id="s${i}" aria-label="${nm(i)} match strokes" data-k="strokes" data-i="${i}" type="number" inputmode="numeric" min="0" max="54" style="text-align:center" value="${esc(S.players[i].strokes)}"><input id="t${i}x" aria-label="${nm(i)} stroke play strokes" data-k="strokesSP" data-i="${i}" type="number" inputmode="numeric" min="0" max="54" placeholder="same" style="text-align:center" value="${esc(S.players[i].strokesSP??'')}"></div>`).join('');
+  $('#rp').value=S.ratePoint;$('#ra').value=S.rateAW;
+  $('#bird').checked=!!S.bird;$('#third').checked=!!S.third;$('#carry').value=S.carry;$('#aw').checked=!!S.aw;
+  ['awF','awB','awT'].forEach(k=>{$('#'+k).checked=!!S[k];$('#'+k).disabled=!S.aw});$('#start').value=String(S.start);
+  $('#teams').innerHTML=[0,1,2].map(k=>`<div class="fld"><label for="t${k}">Six ${k+1}: holes ${segLabel(k)}</label><select id="t${k}" data-t="${k}">${[1,2,3].map(p=>{const B=[1,2,3].filter(x=>x!==p);return `<option value="${p}" ${+S.teams[k]===p?'selected':''}>${nm(0)} & ${nm(p)} vs ${nm(B[0])} & ${nm(B[1])}</option>`}).join('')}</select></div>`).join('');
+  const u=new Set(S.teams.map(Number));$('#teamnote').textContent=u.size===3?'Everyone partners with everyone once.':'Heads up: someone partners the same player twice, so not everyone teams with everyone.';
+  if(ae&&$('#'+ae)&&tab==='setup')try{$('#'+ae).focus()}catch(e){}
+}
+function renderRules(){
+  const am=allocM(),as=allocS();
+  const li=a=>'<ul>'+a.filter(Boolean).map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  const np=S.third?'three':'two';
+  $('#rules').innerHTML=`<h3 class="cond">The game</h3>`+li([
+    'Four players, two teams of two. Partners rotate every six holes, so by the end everyone has partnered everyone once.',
+    `Teams this round: ${[0,1,2].map(k=>`holes ${segLabel(k)}: ${pairName(k)}`).join('; ')}.`,
+    'Enter gross scores. Strokes come from GHIN, off the low man (the low man is 0), and fall on the hardest holes first by the North Shore card\'s handicap order.',
+    `Match play strokes: ${[0,1,2,3].map(i=>`${nm(i)} ${am[i]}`).join(', ')}.`])+
+  `<h3 class="cond">Points every hole</h3>`+li([
+    '<b>Point 1, team net:</b> add each team\'s two net scores. The lower total wins, and each player on that team gets the point.',
+    '<b>Point 2, low net:</b> the single lowest individual net wins the point for that player\'s team, so the partner gets it too even if they didn\'t have the low. If players on opposite teams tie for low, the point is pushed.',
+    S.third?'<b>Point 3, high net (on):</b> the team of the player with the highest individual net loses this point, so the other team wins it. If players on opposite teams tie for high, it\'s pushed.':'<b>Third point:</b> off. When on, the team of the player with the hole\'s highest individual net loses a point.',
+    'Points are never negative: the losing team simply gets nothing on that point.'])+
+  `<h3 class="cond">Carryovers (${S.carry==='off'?'off':'on'})</h3>`+li(S.carry==='off'?[`Carryovers are off: when all ${np} points tie, the hole is pushed.`]:[
+    `A carryover happens only when <b>all ${np} points</b> tie. If the teams split the points, nothing carries.`,
+    'The carryover is the multiplier: on a hole where carryovers are taken, every point the winning team wins (bonus points included) is worth 1 plus the number taken. If only one point is won and the others tie, that team won the hole. Points the other team wins count at face value.',
+    'To take a carryover you have to win the hole: more points on that hole than the other team. If each team wins a point, nobody takes it and it stays in the bank.',
+    'You also need a gross par or better on the winning team to take any carryover. Win with a bogey or worse and the points count at face value while the bank stays for the next hole.',
+    'How many you can take depends on the winning team\'s best gross score: a par takes 1 carryover (points ×2), a birdie up to 2 (×3), an eagle up to 3 (×4).',
+    'Whatever isn\'t taken stays in the bank for the next hole after. Example: 2 in the bank and you win with a par, you take 1 and the other rides to the next hole.',
+    'A hole where every point ties again adds another carryover to the bank.',
+    'Carryovers run in play order and continue across the six-hole partner changes.'])+
+  `<h3 class="cond">Below-par bonus (${S.bird?'on':'off'})</h3>`+li(S.bird?[
+    'Based on gross score. Each birdie adds 1 point for that player\'s team, an eagle 6, a double eagle or hole in one 10. They add up: if both partners birdie, the team gets +2.',
+    'You only get the bonus if your team wins at least one point on the hole. Lose team net but win low net and you still get it; push every point (or lose them all) and the birdie earns nothing.',
+    
+    'Bonus points are multiplied by a carryover like any other point, and winning one ends the carryover. Examples, winning both points: 1 carryover with a par = 4; 1 carryover with a birdie = (2 + 1) × 2 = 6; 2 carryovers with a birdie = (2 + 1) × 3 = 9.']:['Off. When on, a gross birdie adds 1 point to that team, an eagle 6, a double eagle or hole in one 10.'])+
+  `<h3 class="cond">Around the world stroke play (${S.aw?'on':'off'})</h3>`+li(S.aw?[
+    'Each player plays individual net stroke play against each of the other three (six bets per segment).',
+    `Segments: ${[S.awF&&'front 9',S.awB&&'back 9',S.awT&&'total 18'].filter(Boolean).join(', ')||'none picked'}. Each is $${+S.rateAW||0} per bet. Lower net total wins; ties push.`,
+    `Stroke play strokes: ${[0,1,2,3].map(i=>`${nm(i)} ${as[i]}`).join(', ')}.`]:['Off. Turn it on in Setup.'])+
+  `<h3 class="cond">Money</h3>`+li([`Each six is its own team match. At the end of the six, the team with more points wins the difference at $${+S.ratePoint||0} a point, and each partner wins (or pays) that amount: up 1 point means each winner collects $${+S.ratePoint||0} and each loser pays $${+S.ratePoint||0}.`,'Carryovers that roll into the next six count in the six where they are won.','Around-the-world bets are added on top. The Money tab nets it all and shows the fewest payments to settle up.']);
+}
+/* saving */
+async function save(){
+  if(!db||!canWrite)return;
+  if(busy){again=true;return}busy=true;$('#saved').textContent='Saving…';
+  try{await db.doc('rounds/current').set(clone(S));$('#saved').textContent='Saved'}
+  catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
+  busy=false;if(again){again=false;save()}else pend=false;
+}
+function changed(){pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'','#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
+  const b=e.target.closest('button');if(!b)return;
+  const o=order();
+  if(b.dataset.go){hole=+b.dataset.go}
+  else if(b.id==='prev'){const i=o.indexOf(hole);hole=o[(i+17)%18]}
+  else if(b.id==='next'){const i=o.indexOf(hole);hole=o[(i+1)%18]}
+  else if(b.dataset.op&&canWrite){const i=+b.dataset.i,h=hole-1,par=S.course.par[h];let v=S.scores[i][h];
+    v=v==null?par:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
+  else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
+  else if(b.id==='no'){$('#confirm').style.display='none';return}
+  else if(b.id==='yes'){S=clone(DEF);hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
+  else return;
+  try{localStorage.setItem('h2p1c',hole)}catch(x){}render();
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!canWrite){render();return}
+  const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
+  if(t.dataset.k){const i=+t.dataset.i,k=t.dataset.k;S.players[i][k]=k==='name'?t.value.trim().slice(0,20):(k==='strokesSP'&&t.value.trim()===''?null:Math.round(num(t.value,0,54)))}
+  else if(t.dataset.t!=null&&t.tagName==='SELECT'){S.teams[+t.dataset.t]=+t.value}
+  else if(t.dataset.c){const v=Math.round(+t.value),k=t.dataset.c;if(k==='par'&&v>=3&&v<=6||k==='si'&&v>=1&&v<=18)S.course[k][+t.dataset.h]=v}
+  else switch(t.id){
+    case 'rp':S.ratePoint=num(t.value,0,1e4);break;
+    case 'ra':S.rateAW=num(t.value,0,1e4);break;
+    case 'bird':S.bird=t.checked;break;
+    case 'third':S.third=t.checked;break;
+    case 'carry':S.carry=t.value;break;
+    case 'aw':S.aw=t.checked;break;
+    case 'awF':case 'awB':case 'awT':S[t.id]=t.checked;break;
+    case 'start':S.start=+t.value;hole=S.start;break;
+    default:return}
+  changed();render();
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h)){tab=h;render()}});
+let hashed=false;{const h=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h)){tab=h;hashed=true}else tab='setup'}
+render();
+const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. You can still enter scores here; they\'ll save once connected.'},10000);
+(async()=>{
+  await (window.__fbReady||Promise.resolve());
+  db=window.claude?await window.claude.use('db'):null;
+  if(!db){clearTimeout(slow);$('#note').textContent='Can\'t reach the scores server right now. Check your connection and reload.';return}
+  try{const u=await window.claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;render()}}}catch(e){}
+  db.doc('rounds/current').onSnapshot(s=>{clearTimeout(slow);$('#note').textContent=canWrite?'Scores and settings save automatically and update live on every phone in this round.':'View only: enter the scorer PIN above to change scores.';
+    if(s.exists&&!pend){const d=s.data();if(d&&Array.isArray(d.players)&&Array.isArray(d.scores)){S=Object.assign(clone(DEF),clone(d));if(S.carry!=='off')S.carry='one';if(!hashed&&!first0){first0=true;if(S.scores.some(r=>r.some(v=>v!=null)))tab='play'}render()}}},
+    ()=>{clearTimeout(slow);$('#note').textContent='Saving is unavailable right now; scores stay on this screen.'});
+})();
+window.__T={engine,aw,all,settle,set:x=>{S=Object.assign(clone(DEF),x);if(S.carry!=='off')S.carry='one';render()},get:()=>S};
+}
+</script>
+</body>
+</html>
