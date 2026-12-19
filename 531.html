@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5-3-1 at North Shore</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: three friends settling a bet on a phone, between holes
+   IDEA the clubhouse scorer's pad: three columns, points tallied in pencil, money settled at the bar
+   PICTURE the live standings bar: three players' points and dollars large, who pays whom underneath
+   COLOUR white ground, fairway-green ink, one colour per player (blue, orange, purple), green/red for money
+   TYPE Barlow Condensed for numbers and names + Inter for text
+   LAYOUT standings on top, hole entry next, full card below; everything one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1712);--ink:light-dark(#10261d,#e6f0ea);--mute:light-dark(#566a60,#9fb3a9);--line:light-dark(#dde5e0,#22362c);--panel:light-dark(#f2f6f3,#13241b);--p0:light-dark(#1f6feb,#5b9dff);--p1:light-dark(#d9480f,#ff8a4c);--p2:light-dark(#6741d9,#a58bff);--up:light-dark(#0f7a3d,#4fd08a);--dn:light-dark(#c92a2a,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--p0);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--ink);color:var(--bg);padding:18px 0 20px}
+.top h1{margin:0;font-size:clamp(30px,6vw,42px);line-height:1.05}
+.top .sub{font-size:14px;opacity:.75}
+.stand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.pc{background:color-mix(in srgb,var(--bg) 10%,transparent);border-radius:12px;padding:10px 12px}
+.pc .n{font-size:20px;line-height:1.1}
+.pc .pts{font-size:clamp(38px,9vw,54px);line-height:1}
+.pc .usd{font-size:22px}
+.pc .meta{font-size:13px;opacity:.75}
+.pay{margin-top:12px;font-size:15px;display:grid;gap:2px}
+</style>
+<header class="top"><div class="wrap">
+  <div style="display:flex;align-items:center;gap:14px"><img src="club.png" onerror="this.style.display='none'" alt="North Shore Country Club" width="72" height="72" style="flex:none;width:clamp(56px,12vw,80px);height:auto;border-radius:50%;background:#fff"><div>
+  <h1 class="cond">5-3-1 · North Shore</h1>
+  <div class="sub" id="sub">North Shore Country Club, Glen Head · par 71 · our group's unofficial scorer</div></div></div>
+  <div class="stand" id="stand"></div>
+  <div class="pay" id="pay"></div>
+</div></header>
+<div class="wrap"><div id="rbar" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px"></div><p id="note" style="margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px">Connecting…</p></div>
+<div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
+  <div style="display:flex;align-items:center;gap:12px"><img src="club.png" onerror="this.style.display='none'" onerror="this.style.display='none'" alt="" width="56" height="56" style="border-radius:50%;background:#fff"><h1 class="cond" style="margin:0;font-size:32px">5-3-1 · North Shore</h1></div>
+  <h2 class="cond" style="margin-top:20px">Join a round</h2>
+  <div class="fld"><label for="gcode">Round code</label><input id="gcode" autocapitalize="characters" maxlength="6" placeholder="e.g. K7PQ"></div>
+  <button class="btn" id="gjoin" style="margin-top:10px;width:100%">Join round</button>
+  <h2 class="cond" style="margin-top:28px">Or start a new one</h2>
+  <div class="fld"><label for="gpin">Scorer PIN (optional, 4 digits)</label><input id="gpin" inputmode="numeric" maxlength="4" placeholder="Leave blank so anyone can enter scores"></div>
+  <button class="btn" id="gnew" style="margin-top:10px;width:100%;background:var(--ink);color:var(--bg)">Start new round</button>
+  <p class="muted" id="gmsg" style="margin-top:12px"></p>
+</div></div>
+
+<style>
+section{padding:18px 0 6px}
+h2{font-size:24px;line-height:1.1;margin:0 0 10px}
+.setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fld input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.row2{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+@media(max-width:560px){.setup{grid-template-columns:1fr}}
+</style>
+<main class="wrap">
+<section>
+  <h2 class="cond">Players and stakes</h2>
+  <div class="setup" id="setup"></div>
+  <div class="row2">
+    <div class="fld" style="width:140px"><label for="rate">Dollars per point</label><input id="rate" type="number" inputmode="decimal" min="0" step="0.5"></div>
+    <button class="btn" id="newround">New round</button>
+    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear all scores?</span><button class="btn warn" id="yes">Clear</button><button class="btn" id="no">Keep</button></span>
+  </div>
+  <p style="font-size:13px;color:var(--mute);margin:8px 0 0">Strokes go on the hardest holes first (stroke index 1, 2, 3…). More than 18 strokes gives a second stroke on the hardest holes.</p>
+</section>
+
+<style>
+.holehd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border-radius:12px;padding:10px}
+.holehd .num{font-size:42px;line-height:1}
+.holehd .meta{text-align:center;font-size:14px;color:var(--mute)}
+.nav2{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px}
+.strip{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;margin:10px 0}
+.strip button{border:0;height:32px;border-radius:4px;background:var(--panel);font-size:12px;font-weight:600;padding:0}
+.strip button.done{background:color-mix(in srgb,var(--ink) 18%,var(--panel))}
+.strip button.cur{background:var(--ink);color:var(--bg)}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 52px 60px 52px 64px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pl .who{font-size:24px;line-height:1.05}
+.pl .who small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.pl .sc{font-size:36px;text-align:center}
+.pl button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:600}
+.pl .pt{font-size:28px;text-align:right}
+.pl .pt small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.saved{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
+</style>
+<section>
+  <h2 class="cond">Enter scores</h2>
+  <div class="holehd"><button class="nav2" id="prev" aria-label="Previous hole">‹</button><div class="meta"><div class="num cond" id="hn">Hole 1</div><span id="hm"></span></div><button class="nav2" id="next" aria-label="Next hole">›</button></div>
+  <div class="strip" id="strip"></div>
+  <div id="entry"></div>
+  <div class="saved" id="saved"></div>
+</section>
+
+<style>
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.h{font-weight:700}
+tr.sum td{background:var(--panel);font-weight:700}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;vertical-align:super;margin-left:1px;opacity:.7}
+.p5{font-weight:700}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.cg input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px}
+</style>
+<section>
+  <h2 class="cond">Card</h2>
+  <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Gross scores, with dots on stroke holes. Points per hole in the right three columns: 5 for low net, 3 middle, 1 high. Ties share: two tied low get 4 each, two tied high get 2 each, all three tied get 3.</p>
+  <div class="scroll"><table id="card"></table></div>
+  <details><summary>Course details (edit if the club's card differs)</summary>
+    <p style="font-size:13px;color:var(--mute);margin:0 0 8px">From the published North Shore card. The course was renovated recently, so check par and stroke index against the card in the pro shop.</p>
+    <div class="cg" id="cg"></div>
+  </details>
+  <div style="height:40px"></div>
+</section>
+</main>
+
+<script src="config.js"></script>
+<script>
+window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $=s=>document.querySelector(s);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let fs=null;
+try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+const url=new URL(location.href);
+let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function go(c){url.searchParams.set('r',c);location.href=url.toString()}
+async function boot(){
+  if(!fs){window.__fbResolve();return}
+  if(!code){
+    $('#gate').hidden=false;const last=ls.get('531-last');if(last)$('#gcode').value=last;
+    $('#gjoin').onclick=async()=>{const c=$('#gcode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#gmsg').textContent='Enter the 4-character code.';return}
+      const d=await getDoc(doc(fs,'rounds531',c)).catch(()=>null);if(!d||!d.exists()){$('#gmsg').textContent='No round with that code. Check it, or start a new one.';return}go(c)};
+    $('#gnew').onclick=async()=>{const pin=$('#gpin').value.trim();if(pin&&!/^\d{4}$/.test(pin)){$('#gmsg').textContent='The PIN must be 4 digits, or leave it blank.';return}
+      const c=mkCode();const data={created:Date.now()};if(pin){data.pin=await sha(c+':'+pin);ls.set('531-pin-'+c,data.pin)}
+      await setDoc(doc(fs,'rounds531',c),data).catch(e=>{$('#gmsg').textContent='Couldn\'t create the round: '+e.message});go(c)};
+    return}
+  ls.set('531-last',code);
+  const ref=doc(fs,'rounds531',code);
+  let pinHash=null,unlocked=false;
+  const first=await getDoc(ref).catch(()=>null);
+  if(first&&first.exists()){pinHash=first.data().pin||null}
+  unlocked=!pinHash||ls.get('531-pin-'+code)===pinHash;
+  const bar=$('#rbar');bar.style.display='flex';
+  const share=url.origin+url.pathname+'?r='+code;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
+    $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'5-3-1',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
+    $('#oth').onclick=()=>{url.searchParams.delete('r');location.href=url.toString()};
+    const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('531-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
+  drawBar();
+  window.claude={use:async n=>{
+    if(n==='user')return{can:async()=>unlocked};
+    if(n!=='db')return null;
+    return{doc:()=>({
+      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}await setDoc(ref,data,{merge:true})},
+      onSnapshot:(cb,err)=>onSnapshot(ref,s=>cb({exists:s.exists()&&Array.isArray((s.data()||{}).players),data:()=>s.data()}),err)})}
+  }};
+  window.__fbResolve();
+}
+boot();
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF={players:[{name:'Ed',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0}],rate:1,
+  course:{par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]},scores:[Array(18).fill(null),Array(18).fill(null),Array(18).fill(null)]};
+let S=JSON.parse(JSON.stringify(DEF)),hole=1,db=null,pend=false,busy=false,again=false,timer=null,canWrite=true;
+try{hole=+localStorage.getItem('h531')||1}catch(e){}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const strokesOn=(i,h)=>{const k=Math.max(0,Math.round(+S.players[i].strokes||0)),si=S.course.si[h-1];return Math.floor(k/18)+(si<=k%18?1:0)};
+const net=(i,h)=>{const g=S.scores[i][h-1];return g==null?null:g-strokesOn(i,h)};
+function pts(h){
+  const n=[0,1,2].map(i=>net(i,h));if(n.some(v=>v==null))return null;
+  const sorted=[...new Set(n)].sort((a,b)=>a-b);
+  if(sorted.length===1)return[3,3,3];
+  if(sorted.length===3)return n.map(v=>v===sorted[0]?5:v===sorted[1]?3:1);
+  const lowCount=n.filter(v=>v===sorted[0]).length;
+  return lowCount===2?n.map(v=>v===sorted[0]?4:1):n.map(v=>v===sorted[0]?5:2);
+}
+function totals(from=1,to=18){const t=[0,0,0];let thru=0;for(let h=from;h<=to;h++){const p=pts(h);if(!p)continue;thru++;p.forEach((v,i)=>t[i]+=v)}return{t,thru}}
+const money=t=>{const T=t[0]+t[1]+t[2],r=+S.rate||0;return t.map(p=>(3*p-T)*r)};
+const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
+const nm=i=>esc(S.players[i].name||('Player '+(i+1)));
+function render(){
+  const {t,thru}=totals(),m=money(t),r=+S.rate||0;
+  $('#stand').innerHTML=[0,1,2].map(i=>`<div class="pc"><div class="n cond" style="color:var(--p${i})">${nm(i)}</div><div class="pts cond">${t[i]}</div><div class="usd cond" style="color:${m[i]>0.004?'var(--up)':m[i]<-0.004?'var(--dn)':'inherit'}">${fmt(m[i])}</div><div class="meta">${S.players[i].strokes||0} strokes</div></div>`).join('');
+  const pays=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(t[a]<t[b]&&r)pays.push(`${nm(a)} pays ${nm(b)} ${fmt((t[b]-t[a])*r).replace('+','')}`);
+  $('#pay').innerHTML=thru?(pays.length?pays.map(p=>`<div>${p}</div>`).join(''):'<div>All square so far.</div>')+`<div style="opacity:.7;font-size:13px">Thru ${thru} · $${r} a point · each pair settles the points difference</div>`:'<div style="opacity:.75">No holes scored yet.</div>';
+  $('#setup').innerHTML=[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px"><div class="fld"><label for="n${i}" style="color:var(--p${i})">Player ${i+1}</label><input id="n${i}" data-k="name" data-i="${i}" value="${esc(S.players[i].name)}" maxlength="20"></div><div class="fld"><label for="s${i}">Strokes</label><input id="s${i}" data-k="strokes" data-i="${i}" type="number" inputmode="numeric" min="0" max="54" value="${esc(S.players[i].strokes)}"></div></div>`).join('');
+  $('#rate').value=S.rate;
+  renderHole();renderCard();
+  $('#cg').innerHTML=Array.from({length:18},(_,i)=>`<div><div style="font-size:12px;color:var(--mute);text-align:center">Hole ${i+1}</div><div style="display:flex;gap:4px"><input aria-label="Par hole ${i+1}" data-c="par" data-h="${i}" value="${S.course.par[i]}" inputmode="numeric"><input aria-label="Stroke index hole ${i+1}" data-c="si" data-h="${i}" value="${S.course.si[i]}" inputmode="numeric"></div></div>`).join('');
+}
+function renderHole(){
+  const h=hole,p=pts(h);
+  $('#hn').textContent='Hole '+h;$('#hm').textContent=`Par ${S.course.par[h-1]} · Stroke index ${S.course.si[h-1]}`;
+  $('#strip').innerHTML=Array.from({length:18},(_,i)=>`<button data-go="${i+1}" class="${i+1===h?'cur':pts(i+1)?'done':''}" aria-label="Hole ${i+1}">${i+1}</button>`).join('');
+  $('#entry').innerHTML=[0,1,2].map(i=>{const g=S.scores[i][h-1],k=strokesOn(i,h);
+    return `<div class="pl"><div class="who cond" style="color:var(--p${i})">${nm(i)}<small>${k?'gets '+k+' here':'no stroke'}${g!=null?' · net '+(g-k):''}</small></div>
+    <button data-i="${i}" data-op="-1" aria-label="${nm(i)} minus one" ${canWrite?'':'disabled'}>−</button><div class="sc cond">${g==null?'·':g}</div>
+    <button data-i="${i}" data-op="1" aria-label="${nm(i)} plus one" ${canWrite?'':'disabled'}>+</button><div class="pt cond">${p?p[i]:'–'}<small>pts</small></div></div>`}).join('');
+}
+function renderCard(){
+  const hd=`<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${[0,1,2].map(i=>`<th style="color:var(--p${i})">${nm(i)}</th>`).join('')}${[0,1,2].map(i=>`<th style="color:var(--p${i})">Pts</th>`).join('')}</tr></thead>`;
+  let b='';
+  const sum=(lbl,a,z)=>{const {t}=totals(a,z);const g=[0,1,2].map(i=>{let s=0,c=0;for(let h=a;h<=z;h++){const v=S.scores[i][h-1];if(v!=null){s+=v;c++}}return c?s:''});
+    return `<tr class="sum"><td>${lbl}</td><td>${S.course.par.slice(a-1,z).reduce((x,y)=>x+y,0)}</td><td></td>${g.map(v=>`<td>${v}</td>`).join('')}${t.map(v=>`<td>${v}</td>`).join('')}</tr>`};
+  for(let h=1;h<=18;h++){const p=pts(h);
+    b+=`<tr><td class="h">${h}</td><td>${S.course.par[h-1]}</td><td style="color:var(--mute)">${S.course.si[h-1]}</td>${[0,1,2].map(i=>{const g=S.scores[i][h-1];return `<td>${g==null?'·':g}${'<span class="dot"></span>'.repeat(strokesOn(i,h))}</td>`}).join('')}${[0,1,2].map(i=>`<td class="${p&&p[i]>=4?'p5':''}">${p?p[i]:''}</td>`).join('')}</tr>`;
+    if(h===9)b+=sum('Out',1,9)}
+  b+=sum('In',10,18)+sum('Total',1,18);
+  $('#card').innerHTML=hd+'<tbody>'+b+'</tbody>';
+}
+async function save(){
+  if(!db||!canWrite)return;
+  if(busy){again=true;return}busy=true;$('#saved').textContent='Saving…';
+  try{await db.doc('rounds/current').set(clone(S));$('#saved').textContent='Saved'}
+  catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
+  busy=false;if(again){again=false;save()}else pend=false;
+}
+function changed(){pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go){hole=+b.dataset.go}
+  else if(b.id==='prev'){hole=hole>1?hole-1:18}
+  else if(b.id==='next'){hole=hole<18?hole+1:1}
+  else if(b.dataset.op&&canWrite){const i=+b.dataset.i,h=hole-1,par=S.course.par[h];let v=S.scores[i][h];
+    v=v==null?par:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
+  else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
+  else if(b.id==='no'){$('#confirm').style.display='none';return}
+  else if(b.id==='yes'){S.scores=[Array(18).fill(null),Array(18).fill(null),Array(18).fill(null)];hole=1;$('#confirm').style.display='none';changed();render();return}
+  else return;
+  try{localStorage.setItem('h531',hole)}catch(e){}renderHole();
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.k){const i=+t.dataset.i;S.players[i][t.dataset.k]=t.dataset.k==='name'?t.value.trim().slice(0,20):Math.max(0,Math.min(54,Math.round(+t.value||0)));changed();render()}
+  else if(t.id==='rate'){S.rate=Math.max(0,+t.value||0);changed();render()}
+  else if(t.dataset.c){const v=Math.round(+t.value);const k=t.dataset.c;if(k==='par'&&v>=3&&v<=6||k==='si'&&v>=1&&v<=18){S.course[k][+t.dataset.h]=v;changed()}render()}
+});
+render();
+const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. You can still enter scores here; they\'ll save once connected.'},10000);
+(async()=>{
+  await (window.__fbReady||Promise.resolve());
+  db=window.claude?await window.claude.use('db'):null;
+  if(!db){clearTimeout(slow);$('#note').textContent='Can\'t reach the scores server right now. Check your connection and reload.';return}
+  try{const u=await window.claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;render()}}}catch(e){}
+  db.doc('rounds/current').onSnapshot(s=>{clearTimeout(slow);$('#note').textContent=canWrite?'Scores save automatically and update live on every phone in this round.':'View only: enter the scorer PIN above to change scores.';
+    if(s.exists&&!pend){const d=s.data();if(d&&Array.isArray(d.players)&&Array.isArray(d.scores)){S=Object.assign(clone(DEF),clone(d));render()}}},
+    ()=>{clearTimeout(slow);$('#note').textContent='Saving is unavailable right now; scores stay on this screen.'});
+})();
+}
+</script>
+</body>
+</html>
