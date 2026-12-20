@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nassau</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: four friends settling a 2v2 bet between holes
+   IDEA the clubhouse scorer's pad: partners change every six, points tallied, money settled at the bar
+   PICTURE the live bar: four players' points and dollars, current teams and carryover underneath
+   COLOUR white ground, fairway-green ink; team colours for the current six (blue vs orange); green/red money
+   TYPE Barlow Condensed for numbers and names + Inter for text
+   LAYOUT live standings on top, tabs below: Play, Card, Money, Setup, Rules; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1712);--ink:light-dark(#10261d,#e6f0ea);--mute:light-dark(#566a60,#9fb3a9);--line:light-dark(#dde5e0,#22362c);--panel:light-dark(#f2f6f3,#13241b);--ta:light-dark(#1f6feb,#5b9dff);--tb:light-dark(#d9480f,#ff8a4c);--up:light-dark(#0f7a3d,#4fd08a);--dn:light-dark(#c92a2a,#ff6b6b)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ta);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--ink);color:var(--bg);padding:16px 0 16px}
+.top h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.top .sub{font-size:14px;opacity:.75}
+.stand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.pc{background:color-mix(in srgb,var(--bg) 10%,transparent);border-radius:12px;padding:8px 10px}
+.pc .n{font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .pts{font-size:clamp(30px,8vw,46px);line-height:1}
+.pc .usd{font-size:20px}
+.pc .meta{font-size:12px;opacity:.75}
+.live{margin-top:10px;font-size:14px;display:grid;gap:2px}
+@media(max-width:520px){.stand{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs a{flex:1;text-align:center;padding:12px 8px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a.on{color:var(--ink);border-bottom-color:var(--ink)}
+section{padding:16px 0 30px}
+h2{font-size:24px;line-height:1.1;margin:0 0 10px}
+h3{font-size:19px;margin:18px 0 6px}
+.note{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+.muted{color:var(--mute);font-size:13px}
+/* play */
+.holehd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border-radius:12px;padding:10px}
+.holehd .num{font-size:40px;line-height:1}
+.holehd .meta{text-align:center;font-size:14px;color:var(--mute)}
+.nav2{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px}
+.strip{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;margin:10px 0}
+.strip button{border:0;height:32px;border-radius:4px;background:var(--panel);font-size:12px;font-weight:600;padding:0}
+.strip button.done{background:color-mix(in srgb,var(--ink) 18%,var(--panel))}
+.strip button.cur{background:var(--ink);color:var(--bg)}
+.tm{margin-top:8px;border-left:4px solid var(--c);padding-left:10px}
+.tm .lbl{font-size:13px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 52px 56px 52px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pl .who{font-size:23px;line-height:1.05}
+.pl .who small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.pl .sc{font-size:34px;text-align:center}
+.pl button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:600}
+.res{margin-top:12px;background:var(--panel);border-radius:12px;padding:10px 12px;font-size:15px;display:grid;gap:4px}
+.saved{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.h{font-weight:700}
+tr.sum td{background:var(--panel);font-weight:700}
+tr.seg td{background:var(--panel);font-size:13px;text-align:left;color:var(--mute);font-weight:600}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;vertical-align:super;margin-left:1px;opacity:.7}
+.card .ps,#card .ps{border-left:2px solid var(--line)}.pos{color:var(--up);font-weight:700}.neg{color:var(--dn);font-weight:700}
+/* setup */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fld input,.fld select{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.tg input[type=checkbox]{width:24px;height:24px}
+.chk{display:flex;gap:16px;flex-wrap:wrap;padding:6px 0}
+.chk label{display:flex;gap:6px;align-items:center;min-height:44px}
+.chk input{width:22px;height:22px}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.cg input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules li{margin:4px 0}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+</style>
+<style>.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.bet{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div style="display:flex;align-items:center;gap:14px"><img src="club.png" onerror="this.style.display='none'" alt="North Shore Country Club" width="72" height="72" style="flex:none;width:clamp(52px,12vw,76px);height:auto;border-radius:50%;background:#fff"><div>
+  <h1 class="cond">Nassau</h1>
+  <div class="sub">North Shore Country Club, Glen Head · Nassau with presses</div></div></div>
+  <div class="stand" id="stand"></div>
+  <div class="live" id="live"></div>
+</div></header>
+<nav class="tabs" aria-label="Sections"><div class="wrap">
+  <a href="#setup" data-t="setup">Setup</a><a href="#play" data-t="play">Play</a><a href="#card" data-t="card">Card</a><a href="#money" data-t="money">Money</a><a href="#rules" data-t="rules">Rules</a>
+</div></nav>
+<div class="wrap"><div id="rbar" class="note" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"></div><p class="note" id="note">Connecting…</p></div>
+<div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
+  <div style="display:flex;align-items:center;gap:12px"><img src="club.png" onerror="this.style.display='none'" alt="" width="56" height="56" style="border-radius:50%;background:#fff"><h1 class="cond" style="margin:0;font-size:32px">Nassau</h1></div>
+  <h2 class="cond" style="margin-top:20px">Join a round</h2>
+  <div class="fld"><label for="gcode">Round code</label><input id="gcode" autocapitalize="characters" maxlength="6" placeholder="e.g. K7PQ"></div>
+  <button class="btn" id="gjoin" style="margin-top:10px;width:100%">Join round</button>
+  <h2 class="cond" style="margin-top:28px">Or start a new one</h2>
+  <div class="fld"><label for="gpin">Scorer PIN (optional, 4 digits)</label><input id="gpin" inputmode="numeric" maxlength="4" placeholder="Leave blank so anyone can enter scores"></div>
+  <button class="btn" id="gnew" style="margin-top:10px;width:100%;background:var(--ink);color:var(--bg)">Start new round</button>
+  <p class="muted" id="gmsg" style="margin-top:12px"></p>
+</div></div>
+<main class="wrap">
+<section id="v-play" hidden>
+  <div class="holehd"><button class="nav2" id="prev" aria-label="Previous hole">‹</button><div class="meta"><div class="num cond" id="hn">Hole 1</div><span id="hm"></span></div><button class="nav2" id="next" aria-label="Next hole">›</button></div>
+  <div class="strip" id="strip"></div>
+  <div id="pick"></div>
+  <div id="entry"></div>
+  <div class="res" id="res"></div>
+  <div class="saved" id="saved"></div>
+</section>
+<section id="v-setup">
+  <h2 class="cond">Setup</h2>
+  <div class="fld"><label for="mode">Format</label><select id="mode"><option value="teams">2 vs 2, best ball</option><option value="singles">1 vs 1</option></select></div>
+  <h3 class="cond">Players and strokes (off the low man, from GHIN)</h3>
+  <p class="muted" style="margin:0 0 8px">Low man at 0. Strokes fall on the hardest holes first by the North Shore card.</p>
+  <div id="players" style="display:grid;gap:8px"></div>
+  <div class="fld" id="teamsel" style="margin-top:10px"><label for="partner">Teams</label><select id="partner"></select></div>
+  <h3 class="cond">Stakes</h3>
+  <div class="grid2">
+    <div class="fld"><label for="af">Front 9 ($)</label><input id="af" type="number" inputmode="decimal" min="0" step="1"></div>
+    <div class="fld"><label for="ab">Back 9 ($)</label><input id="ab" type="number" inputmode="decimal" min="0" step="1"></div>
+    <div class="fld"><label for="at">Overall 18 ($)</label><input id="at" type="number" inputmode="decimal" min="0" step="1"></div>
+  </div>
+  <p class="muted">In 2 vs 2, each player on the winning team wins this amount from one player on the losing team.</p>
+  <h3 class="cond">Presses</h3>
+  <div class="tg"><label for="auto">Automatic presses</label><input type="checkbox" id="auto"></div>
+  <div class="fld"><label for="trig">Press when a side goes down by</label><select id="trig"><option value="1">1 hole</option><option value="2">2 holes</option><option value="3">3 holes</option></select></div>
+  <div class="tg"><label for="pov">Also press the overall 18 bet (not just the front and back 9)</label><input type="checkbox" id="pov"></div>
+  <div class="fld" style="margin-top:10px"><label for="pamt">How much is each press worth?</label><select id="pamt"><option value="equal">Same as the bet it presses</option><option value="half">Half of the bet it presses</option><option value="custom">A set amount</option></select></div>
+  <div class="fld" id="pcw" style="margin-top:10px"><label for="pcus">Set amount per press ($)</label><input id="pcus" type="number" inputmode="decimal" min="0" step="1"></div>
+  <div class="tg"><label for="manual">Allow manual presses (losing side can press any time)</label><input type="checkbox" id="manual"></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px">
+    <button class="btn" id="newround">New round (reset everything)</button>
+    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear all scores, names and settings?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
+  </div>
+</section>
+<section id="v-card" hidden><h2 class="cond">Card</h2><p class="muted" style="margin:0 0 8px">Gross scores with stroke dots; the result column shows which side won the hole.</p><div class="scroll"><table id="card"></table></div><h3 class="cond">Every bet</h3><div id="bets"></div></section>
+<section id="v-money" hidden><h2 class="cond">Money</h2><div class="scroll"><table id="mtab"></table></div><h3 class="cond">Easiest way to settle</h3><div id="settle"></div></section>
+<section id="v-rules" hidden><h2 class="cond">Rules</h2><div class="rules" id="rules"></div></section>
+</main>
+<script src="config.js"></script>
+<script>
+window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $=s=>document.querySelector(s);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let fs=null;
+try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+const url=new URL(location.href);
+let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function go(c){url.searchParams.set('r',c);location.href=url.toString()}
+async function boot(){
+  if(!fs){window.__fbResolve();return}
+  if(!code){
+    $('#gate').hidden=false;const last=ls.get('nassau-last');if(last)$('#gcode').value=last;
+    $('#gjoin').onclick=async()=>{const c=$('#gcode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#gmsg').textContent='Enter the 4-character code.';return}
+      const d=await getDoc(doc(fs,'roundsNassau',c)).catch(()=>null);if(!d||!d.exists()){$('#gmsg').textContent='No round with that code. Check it, or start a new one.';return}go(c)};
+    $('#gnew').onclick=async()=>{const pin=$('#gpin').value.trim();if(pin&&!/^\d{4}$/.test(pin)){$('#gmsg').textContent='The PIN must be 4 digits, or leave it blank.';return}
+      const c=mkCode();const data={created:Date.now()};if(pin){data.pin=await sha(c+':'+pin);ls.set('nassau-pin-'+c,data.pin)}
+      await setDoc(doc(fs,'roundsNassau',c),data).catch(e=>{$('#gmsg').textContent='Couldn\'t create the round: '+e.message});go(c)};
+    return}
+  ls.set('nassau-last',code);
+  const ref=doc(fs,'roundsNassau',code);
+  let pinHash=null,unlocked=false;
+  const first=await getDoc(ref).catch(()=>null);
+  if(first&&first.exists()){pinHash=first.data().pin||null}
+  unlocked=!pinHash||ls.get('nassau-pin-'+code)===pinHash;
+  const bar=$('#rbar');bar.style.display='flex';
+  const share=url.origin+url.pathname+'?r='+code;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
+    $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Nassau',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
+    $('#oth').onclick=()=>{url.searchParams.delete('r');location.href=url.toString()};
+    const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('nassau-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
+  drawBar();
+  window.claude={use:async n=>{
+    if(n==='user')return{can:async()=>unlocked};
+    if(n!=='db')return null;
+    return{doc:()=>({
+      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}await setDoc(ref,data,{merge:true})},
+      onSnapshot:(cb,err)=>onSnapshot(ref,s=>cb({exists:s.exists()&&Array.isArray((s.data()||{}).players),data:()=>s.data()}),err)})}
+  }};
+  window.__fbResolve();
+}
+boot();
+</script>
+<script>
+{
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E=()=>Array(18).fill(null);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const COURSE={par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]};
+const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+const onHole=(k,h)=>{const si=COURSE.si[h-1];return Math.floor(k/18)+(si<=k%18?1:0)};
+function settleList(net,nm){
+  const cr=[],db2=[];net.forEach((v,i)=>{const x=Math.round(v*100)/100;if(x>0)cr.push([i,x]);else if(x<0)db2.push([i,-x])});
+  cr.sort((a,b)=>b[1]-a[1]);db2.sort((a,b)=>b[1]-a[1]);const out=[];let a=0,b=0;
+  while(a<db2.length&&b<cr.length){const m=Math.min(db2[a][1],cr[b][1]);out.push(`${nm(db2[a][0])} pays ${nm(cr[b][0])} ${fmt(m).replace('+','')}`);db2[a][1]-=m;cr[b][1]-=m;if(db2[a][1]<0.005)a++;if(cr[b][1]<0.005)b++}
+  return out}
+
+
+const LSKEY='hnassau',TABS=['setup','play','card','money','rules'];
+const DEF={mode:'teams',players:[{name:'Ed',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0},{name:'Player 4',strokes:0}],
+  partner:1,af:10,ab:10,at:10,auto:true,trig:2,pov:true,manual:true,pamt:'equal',pcus:5,presses:[],scores:[E(),E(),E(),E()]};
+let S=clone(DEF),hole=1,tab='setup';
+const nm=i=>esc(S.players[i].name||('Player '+(i+1)));
+
+function renderPlayers(n){
+  const pg='display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px;align-items:center';
+  $('#players').innerHTML=`<div style="${pg};font-size:13px;color:var(--mute)"><span>Player</span><span style="text-align:center">Strokes</span></div>`+Array.from({length:n},(_,i)=>`<div class="fld" style="${pg}"><input id="n${i}" aria-label="Player ${i+1} name" data-k="name" data-i="${i}" value="${esc(S.players[i].name)}" maxlength="20"><input id="s${i}" aria-label="${nm(i)} strokes" data-k="strokes" data-i="${i}" type="number" inputmode="numeric" min="0" max="54" style="text-align:center" value="${esc(S.players[i].strokes)}"></div>`).join('');
+}
+function playerChange(t){const i=+t.dataset.i,k=t.dataset.k;S.players[i][k]=k==='name'?t.value.trim().slice(0,20):Math.max(0,Math.min(54,Math.round(+t.value||0)));return true}
+const scoreRow=(i,h,c,sub)=>{const g=S.scores[i][h-1],s=onHole(+S.players[i].strokes||0,h);return `<div class="pl"><div class="who cond" ${c?`style="color:${c}"`:''}>${nm(i)}<small>${sub||''}${s?'gets '+s+' here':'no stroke'}${g!=null?' · net '+(g-s):''}</small></div>
+  <button data-i="${i}" data-op="-1" aria-label="${nm(i)} minus one" ${canWrite?'':'disabled'}>−</button><div class="sc cond">${g==null?'·':g}</div><button data-i="${i}" data-op="1" aria-label="${nm(i)} plus one" ${canWrite?'':'disabled'}>+</button></div>`};
+const netOf=(i,h)=>{const g=S.scores[i][h-1];return g==null?null:g-onHole(+S.players[i].strokes||0,h)};
+const stripHtml=(h,done)=>Array.from({length:18},(_,k)=>k+1).map(x=>`<button data-go="${x}" class="${x===h?'cur':done(x)?'done':''}" aria-label="Hole ${x}">${x}</button>`).join('');
+
+const NP=()=>S.mode==='singles'?2:4;
+const sides=()=>{if(S.mode==='singles')return{A:[0],B:[1]};const p=+S.partner||1;return{A:[0,p],B:[1,2,3].filter(x=>x!==p)}};
+const sideName=x=>sides()[x].map(nm).join(' & ');
+const done=h=>S.scores.slice(0,NP()).every(r=>r[h-1]!=null);
+function holeWin(h){if(!done(h))return null;const {A,B}=sides();const a=Math.min(...A.map(i=>netOf(i,h))),b=Math.min(...B.map(i=>netOf(i,h)));return a<b?'A':b<a?'B':'H'}
+const SEG={F:[1,9],B:[10,18],T:[1,18]},SEGN={F:'Front 9',B:'Back 9',T:'Overall'};
+const pressAmt=parent=>S.pamt==='half'?Math.round(parent*50)/100:S.pamt==='custom'?(+S.pcus||0):parent;
+function calc(){
+  const bets=[{seg:'F',start:1,end:9,name:'Front 9',amt:+S.af||0},{seg:'B',start:10,end:18,name:'Back 9',amt:+S.ab||0},{seg:'T',start:1,end:18,name:'Overall',amt:+S.at||0}];
+  bets.forEach(b=>{b.diff=0;b.thru=0;b.kids=0});
+  const manual=(S.manual?S.presses:[]).map(p=>({...p}));manual.forEach(p=>p.used=false);
+  const hw={};
+  for(let h=1;h<=18;h++){
+    // manual presses that start on this hole
+    manual.forEach(p=>{if(!p.used&&p.start===h){p.used=true;const [s,e]=SEG[p.seg];const parent=bets.find(b=>b.seg===p.seg);bets.push({seg:p.seg,start:h,end:e,name:`${SEGN[p.seg]} press (${sideName(p.side)}) from ${h}`,amt:pressAmt(parent?parent.amt:0),diff:0,thru:0,kids:0,manual:true})}});
+    const w=holeWin(h);hw[h]=w;
+    if(w==null)break;
+    const live=bets.filter(b=>b.start<=h&&h<=b.end);
+    live.forEach(b=>{if(w==='A')b.diff++;else if(w==='B')b.diff--;b.thru=h-b.start+1});
+    if(S.auto){live.forEach(b=>{if(b.seg==='T'&&!S.pov)return;if(h>=b.end)return;
+      const down=Math.abs(b.diff);if(down>=(+S.trig||2)&&!b.pressedAt){b.pressedAt=h;const loser=b.diff>0?'B':'A';
+        bets.push({seg:b.seg,start:h+1,end:b.end,name:`${SEGN[b.seg]} press from ${h+1}`,amt:pressAmt(b.amt),diff:0,thru:0,kids:0,auto:true,by:loser})}})}
+  }
+  const {A,B}=sides(),money=[0,0,0,0];
+  bets.forEach(b=>{const len=b.end-b.start+1;b.final=b.thru===len;if(b.thru===0)return;
+    const v=b.diff>0?b.amt:b.diff<0?-b.amt:0;A.forEach(i=>money[i]+=v);B.forEach(i=>money[i]-=v)});
+  return{bets,money,hw};
+}
+const status=b=>{if(!b.thru)return'not started';const lead=b.diff===0?'all square':`${sideName(b.diff>0?'A':'B')} ${Math.abs(b.diff)} up`;return b.final?(b.diff===0?'halved':`${sideName(b.diff>0?'A':'B')} win ${Math.abs(b.diff)} up`):`${lead} thru ${b.start+b.thru-1}`};
+function render(){
+  const {bets,money,hw}=calc(),n=NP();
+  $('#stand').style.gridTemplateColumns=n===2?'repeat(2,minmax(0,1fr))':'';
+  $('#stand').innerHTML=Array.from({length:n},(_,i)=>`<div class="pc"><div class="n cond">${nm(i)}</div><div class="usd cond" style="font-size:clamp(28px,7vw,40px);color:${money[i]>0.004?'var(--up)':money[i]<-0.004?'var(--dn)':'inherit'}">${fmt(money[i])}</div><div class="meta">${sides().A.includes(i)?'team A':'team B'}</div></div>`).join('');
+  const base=bets.slice(0,3),np=bets.length-3;
+  $('#live').innerHTML=`<div>${base.map(b=>`${b.name}: ${status(b)}`).join(' · ')}</div><div style="opacity:.7;font-size:13px">${np} press${np===1?'':'es'} open or played</div>`;
+  renderTabs();renderPlay(bets,hw);renderCard(bets,hw,money);renderMoney(money);renderSetup();renderRules();
+}
+function renderPlay(bets,hw){
+  const h=hole,{A,B}=sides(),seg=h<=9?'F':'B';
+  $('#hn').textContent='Hole '+h;$('#hm').textContent=`Par ${COURSE.par[h-1]} · SI ${COURSE.si[h-1]}`;
+  $('#strip').innerHTML=stripHtml(h,done);
+  const myPress=S.presses.filter(p=>p.start===h);
+  $('#pick').innerHTML=S.manual?`<div class="res" style="margin:0 0 8px"><b>Press starting this hole</b><div class="seg">${['A','B'].map(x=>{const on=myPress.some(p=>p.side===x&&p.seg===seg);return `<button data-press="${x}" class="${on?'on':''}" ${canWrite?'':'disabled'}>${sideName(x)} press ${seg==='F'?'front':'back'}</button>`}).join('')}</div><div class="muted">Tap again to cancel. Runs from this hole to the end of the nine.</div></div>`:'';
+  $('#entry').innerHTML=`<div class="tm" style="--c:var(--ta)"><div class="lbl">${S.mode==='singles'?'Side A':'Team A'}</div>${A.map(i=>scoreRow(i,h)).join('')}</div><div class="tm" style="--c:var(--tb)"><div class="lbl">${S.mode==='singles'?'Side B':'Team B'}</div>${B.map(i=>scoreRow(i,h)).join('')}</div>`;
+  const w=hw[h];let t='';
+  if(w==null)t='<div class="muted">Enter all scores to settle the hole.</div>';
+  else t=`<div><b>${w==='H'?'Halved':sideName(w)+' win the hole'}</b></div>`;
+  const live=bets.filter(b=>b.start<=h&&h<=b.end);
+  t+=live.map(b=>`<div class="muted">${b.name}: ${status(b)}</div>`).join('');
+  $('#res').innerHTML=t;
+}
+function renderCard(bets,hw,money){
+  const n=NP(),P=Array.from({length:n},(_,i)=>i),{A}=sides();
+  let b=`<thead><tr><th>Hole</th><th>Par</th>${P.map(i=>`<th style="color:${A.includes(i)?'var(--ta)':'var(--tb)'}">${nm(i)}</th>`).join('')}<th>Result</th></tr></thead><tbody>`;
+  for(let h=1;h<=18;h++){const w=hw[h];
+    b+=`<tr><td class="h">${h}</td><td>${COURSE.par[h-1]}</td>${P.map(i=>{const g=S.scores[i][h-1];return `<td>${g==null?'·':g}${'<span class="dot"></span>'.repeat(onHole(+S.players[i].strokes||0,h))}</td>`}).join('')}<td style="color:${w==='A'?'var(--ta)':w==='B'?'var(--tb)':'inherit'}">${w==null?'':w==='H'?'½':w}</td></tr>`;
+    if(h===9||h===18){b+=`<tr class="sum"><td>${h===9?'Out':'In'}</td><td>${COURSE.par.slice(h-9,h).reduce((x,y)=>x+y,0)}</td>${P.map(i=>{let s=0,c=0;for(let k=h-8;k<=h;k++){const v=S.scores[i][k-1];if(v!=null){s+=v;c++}}return `<td>${c?s:''}</td>`}).join('')}<td></td></tr>`}}
+  $('#card').innerHTML=b+'</tbody>';
+  $('#bets').innerHTML=bets.map(x=>{const v=x.thru?(x.diff>0?x.amt:x.diff<0?-x.amt:0):0;return `<div class="bet"><span><b>${x.name}</b> · $${x.amt}<br><span class="muted">${status(x)}</span></span><span style="white-space:nowrap;font-weight:700;color:${v>0?'var(--ta)':v<0?'var(--tb)':'inherit'}">${x.thru?(v?`${sideName(v>0?'A':'B')} +$${Math.abs(v)}`:'push'):''}</span></div>`}).join('');
+}
+function renderMoney(money){
+  const n=NP();
+  $('#mtab').innerHTML=`<thead><tr><th style="text-align:left">Player</th><th>Side</th><th>Total</th></tr></thead><tbody>${Array.from({length:n},(_,i)=>`<tr><td style="text-align:left" class="cond">${nm(i)}</td><td>${sides().A.includes(i)?'A':'B'}</td><td class="${cls(money[i])}"><b>${fmt(money[i])}</b></td></tr>`).join('')}</tbody>`;
+  const s=settleList(money.slice(0,n),nm);$('#settle').innerHTML=s.length?s.map(x=>`<div style="font-size:17px;padding:4px 0">${x}</div>`).join('')+'<p class="muted">Counts bets in progress as they stand right now.</p>':'<p class="muted">Nobody owes anything yet.</p>';
+}
+function renderSetup(){
+  $('#mode').value=S.mode;renderPlayers(NP());
+  $('#teamsel').style.display=S.mode==='singles'?'none':'';
+  $('#partner').innerHTML=[1,2,3].map(p=>{const B=[1,2,3].filter(x=>x!==p);return `<option value="${p}" ${+S.partner===p?'selected':''}>${nm(0)} & ${nm(p)} vs ${nm(B[0])} & ${nm(B[1])}</option>`}).join('');
+  $('#af').value=S.af;$('#ab').value=S.ab;$('#at').value=S.at;$('#auto').checked=!!S.auto;$('#trig').value=String(S.trig);$('#trig').disabled=!S.auto;$('#pov').checked=!!S.pov;$('#pov').disabled=!S.auto;$('#manual').checked=!!S.manual;$('#pamt').value=S.pamt||'equal';$('#pcus').value=S.pcus;$('#pcw').style.display=S.pamt==='custom'?'':'none';
+}
+function renderRules(){
+  const li=a=>'<ul>'+a.filter(Boolean).map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  $('#rules').innerHTML=`<h3 class="cond">Nassau</h3>`+li([
+    S.mode==='singles'?'1 vs 1 match play on net scores.':'2 vs 2 match play, best net ball of each team.',
+    `Three bets: front 9 ($${+S.af||0}), back 9 ($${+S.ab||0}) and overall 18 ($${+S.at||0}). Whoever is up at the end of each wins it; all square is a push.`,
+    'Strokes come from GHIN, off the low man, on the hardest holes first.',
+    S.mode==='teams'?'Each player on the winning team wins the bet amount from one player on the losing team.':''])+
+  `<h3 class="cond">Presses</h3>`+li([
+    S.auto?`Automatic: when a side goes ${+S.trig||2} down in a bet, a new bet (a press) starts on the next hole for the rest of that nine${S.pov?', or the rest of the 18 for the overall':''}. Presses can be pressed too.`:'Automatic presses are off.',
+    S.pamt==='half'?'Each press is worth half of the bet it presses (a press of a $10 bet is $5, and a press of that press is $2.50).':S.pamt==='custom'?`Each press is worth $${+S.pcus||0}.`:'Each press is worth the same as the bet it presses.',
+    S.auto&&!S.pov?'The overall bet is not pressed.':'',
+    S.manual?'Manual presses: either side can press at the start of any hole from the Play screen; it runs to the end of that nine.':'Manual presses are off.',
+    'A press that ends all square is a push. The Card tab lists every bet and where it stands.']);
+}
+function onClick(b){
+  if(b.dataset.press){if(!canWrite)return false;const x=b.dataset.press,seg=hole<=9?'F':'B',i=S.presses.findIndex(p=>p.start===hole&&p.side===x&&p.seg===seg);if(i>=0)S.presses.splice(i,1);else S.presses.push({side:x,start:hole,seg});return}
+  return false;
+}
+function onChange(t){
+  if(t.dataset.k)return playerChange(t);
+  const num=(v,lo,hi)=>Math.max(lo,Math.min(hi,+v||0));
+  switch(t.id){case'mode':S.mode=t.value;break;case'partner':S.partner=+t.value;break;case'af':S.af=num(t.value,0,1e5);break;case'ab':S.ab=num(t.value,0,1e5);break;case'at':S.at=num(t.value,0,1e5);break;
+    case'auto':S.auto=t.checked;break;case'trig':S.trig=+t.value;break;case'pov':S.pov=t.checked;break;case'manual':S.manual=t.checked;break;case'pamt':S.pamt=t.value;break;case'pcus':S.pcus=num(t.value,0,1e5);break;default:return false}
+}
+
+
+let db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,first0=false;
+try{hole=+localStorage.getItem(LSKEY)||1}catch(e){}
+async function save(){
+  if(!db||!canWrite)return;
+  if(busy){again=true;return}busy=true;$('#saved').textContent='Saving…';
+  try{await db.doc('rounds/current').set(clone(S));$('#saved').textContent='Saved'}
+  catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
+  busy=false;if(again){again=false;save()}else pend=false;
+}
+function changed(){pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+function renderTabs(){document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));TABS.forEach(t=>$('#v-'+t).hidden=t!==tab)}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'',location.search+'#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go){hole=+b.dataset.go}
+  else if(b.id==='prev'){hole=hole===1?18:hole-1}
+  else if(b.id==='next'){hole=hole===18?1:hole+1}
+  else if(b.dataset.op&&canWrite){const i=+b.dataset.i,h=hole-1;let v=S.scores[i][h];v=v==null?COURSE.par[h]:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
+  else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
+  else if(b.id==='no'){$('#confirm').style.display='none';return}
+  else if(b.id==='yes'){S=clone(DEF);hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
+  else if(onClick(b)===false)return;
+  else {if(canWrite)changed()}
+  try{localStorage.setItem(LSKEY,hole)}catch(x){}render();
+});
+document.addEventListener('change',e=>{const t=e.target;if(!canWrite){render();return}if(onChange(t)!==false){changed();render()}});
+let hashed=false;{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;hashed=true}else tab='setup'}
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;render()}});
+render();
+const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. You can still enter scores here; they\'ll save once connected.'},10000);
+(async()=>{
+  await (window.__fbReady||Promise.resolve());
+  db=window.claude?await window.claude.use('db'):null;
+  if(!db){clearTimeout(slow);$('#note').textContent='Can\'t reach the scores server right now. Check your connection and reload.';return}
+  try{const u=await window.claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;render()}}}catch(e){}
+  db.doc('rounds/current').onSnapshot(s=>{clearTimeout(slow);$('#note').textContent=canWrite?'Scores and settings save automatically and update live on every phone in this round.':'View only: enter the scorer PIN above to change scores.';
+    if(s.exists&&!pend){const d=s.data();if(d&&Array.isArray(d.players)&&Array.isArray(d.scores)){S=Object.assign(clone(DEF),clone(d));if(!hashed&&!first0){first0=true;if(S.scores.some(r=>r.some(v=>v!=null)))tab='play'}render()}}},
+    ()=>{clearTimeout(slow);$('#note').textContent='Saving is unavailable right now; scores stay on this screen.'});
+})();
+window.__T={get:()=>S,set:x=>{S=Object.assign(clone(DEF),x);render()},calc:()=>calc()};
+
+}
+</script>
+</body>
+</html>
