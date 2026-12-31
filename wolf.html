@@ -156,19 +156,30 @@ window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,setDoc,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $=s=>document.querySelector(s);
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
 const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* Firestore can't hold arrays inside arrays (the score grid), so the round is stored as one JSON text field.
+   Saves send only what this phone changed, applied onto the latest copy in a transaction, so two scorers can't wipe each other. */
+let base=null,lastCb=null;const wrap=st=>({exists:!!(st&&Array.isArray(st.players)),data:()=>st});
+const isObj=v=>v&&typeof v==='object';
+function diff(a,b,path=[],out=[]){
+  if(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length){b.forEach((v,i)=>diff(a[i],v,path.concat(i),out));return out}
+  if(isObj(a)&&isObj(b)&&!Array.isArray(a)&&!Array.isArray(b)){new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>diff(a[k],b[k],path.concat(k),out));return out}
+  if(JSON.stringify(a)!==JSON.stringify(b))out.push([path,b===undefined?null:b]);return out}
+function applyDiff(t,changes){const r=JSON.parse(JSON.stringify(t));for(const [p,v] of changes){if(!p.length)return JSON.parse(JSON.stringify(v));let o=r;for(let i=0;i<p.length-1;i++){if(!isObj(o[p[i]]))o[p[i]]=typeof p[i+1]==='number'?[]:{};o=o[p[i]]}o[p[p.length-1]]=v}return r}
 let fs=null;
 try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
 const url=new URL(location.href);
 let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-function go(c){url.searchParams.set('r',c);location.href=url.toString()}
+function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
 async function boot(){
   if(!fs){window.__fbResolve();return}
+  if(!code&&ls.get('wolf-last')&&!url.searchParams.has('pick')){go(ls.get('wolf-last'));return}
   if(!code){
     $('#gate').hidden=false;const last=ls.get('wolf-last');if(last)$('#gcode').value=last;
     $('#gjoin').onclick=async()=>{const c=$('#gcode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#gmsg').textContent='Enter the 4-character code.';return}
@@ -187,15 +198,19 @@ async function boot(){
   const share=url.origin+url.pathname+'?r='+code;
   const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
     $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Wolf',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
-    $('#oth').onclick=()=>{url.searchParams.delete('r');location.href=url.toString()};
+    $('#oth').onclick=()=>{url.searchParams.delete('r');url.searchParams.set('pick','1');location.href=url.toString()};
     const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('wolf-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
   drawBar();
   window.claude={use:async n=>{
     if(n==='user')return{can:async()=>unlocked};
     if(n!=='db')return null;
     return{doc:()=>({
-      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}await setDoc(ref,data,{merge:true})},
-      onSnapshot:(cb,err)=>onSnapshot(ref,s=>cb({exists:s.exists()&&Array.isArray((s.data()||{}).players),data:()=>s.data()}),err)})}
+      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}
+        const mine=JSON.parse(JSON.stringify(data));const changes=diff(base,mine);
+        await runTransaction(fs,async tx=>{const cur=await tx.get(ref);let st=null;try{const cd=cur.exists()?cur.data():{};st=cd.state?JSON.parse(cd.state):(Array.isArray(cd.players)?cd:null)}catch(e){}
+          const next=st&&base?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})});setTimeout(()=>{if(lastCb&&base)lastCb(wrap(base))},400)},
+      onSnapshot:(cb,err)=>{lastCb=cb;return onSnapshot(ref,s=>{let st=null;try{const d=s.data()||{};st=d.state?JSON.parse(d.state):(Array.isArray(d.players)?d:null)}catch(e){}
+        base=st;window.__loaded=true;cb(wrap(st))},err)}})}
   }};
   window.__fbResolve();
 }
@@ -340,7 +355,7 @@ async function save(){
   catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
   busy=false;if(again){again=false;save()}else pend=false;
 }
-function changed(){pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+function changed(){if(!window.__loaded)return;pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
 function renderTabs(){document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));TABS.forEach(t=>$('#v-'+t).hidden=t!==tab)}
 document.addEventListener('click',e=>{
   const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'',location.search+'#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
