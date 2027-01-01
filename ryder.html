@@ -129,6 +129,10 @@ details>summary::before{content:'+';flex:none;display:inline-flex;align-items:ce
 details[open]>summary::before{content:'−'}
 details>summary:hover{text-decoration:underline}
 .gbox>summary{color:inherit}.gbox>summary:hover{text-decoration:none}
+.ghsteps{background:var(--card,rgba(127,127,127,.08));border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:15px}
+.gh{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}.ghh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.ghh .btn{flex:none;width:90px;justify-content:center}
+table.ghs{border-collapse:collapse;width:100%;min-width:340px}.ghs th,.ghs td{padding:4px 2px;text-align:center;font-size:14px;border-bottom:1px solid var(--line)}.ghs th{color:var(--mute);font-weight:600}.ghs .gl{text-align:left;color:var(--mute)}
+.clr{position:relative;flex:1;min-width:0;display:block}.clrx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;font-size:24px;line-height:1;color:var(--mute);cursor:pointer;padding:0}.clrx:hover{background:rgba(127,127,127,.15)}
 </style>
 </head>
 <body>
@@ -311,6 +315,23 @@ async function saveSharedCourse(c){const x={name:String(c.name).trim().slice(0,8
 async function deleteSharedCourse(name){const k=String(name).toLowerCase();clSet('golf-courses',(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==k));
   clSet('golf-courses-gone',[...new Set([...(clGet('golf-courses-gone')||[]),k])]);const i=SHARED_C.findIndex(y=>y&&y.name&&y.name.toLowerCase()===k);if(i>=0)SHARED_C[i]=Object.assign({},SHARED_C[i],{deleted:true});else SHARED_C.push({name,deleted:true});clSet('golf-courses-shared',SHARED_C);
   if(!window.__courses||!window.__courses.del)return false;try{await window.__courses.del(name);return true}catch(e){return false}}
+/* Post to GHIN: each player's card laid out the way the GHIN app's Post Score screen asks for it */
+const ghE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ghDate=()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+function ghInfo(sc){const f=sc.slice(0,9),b=sc.slice(9,18),ok=a=>a.every(v=>v!=null),sum=a=>a.reduce((x,y)=>x+(+y||0),0),n=sc.filter(v=>v!=null).length;
+  return{n,front:ok(f)?sum(f):null,back:ok(b)?sum(b):null,total:ok(sc)?sum(sc):null,status:ok(sc)?'18 holes, ready to post':ok(f)&&!b.some(v=>v!=null)?'Front 9 only: post as a 9-hole score':ok(b)&&!f.some(v=>v!=null)?'Back 9 only: post as a 9-hole score':n?`${n} of 18 holes entered`:'No scores yet'}}
+function ghText(p,course,tee){const sc=p.scores,i=ghInfo(sc),row=(a,o)=>a.map((v,k)=>`${k+o}:${v==null?'-':v}`).join(' ');
+  return `${p.name} · ${course||'Course'}${tee?' ('+tee+' tees)':''} · ${ghDate()}\n${row(sc.slice(0,9),1)}${i.front!=null?'  Out '+i.front:''}\n${row(sc.slice(9,18),10)}${i.back!=null?'  In '+i.back:''}${i.total!=null?'\nTotal '+i.total:''}`}
+let ghLast=[];
+function renderGhin(list,course,tee,note){const el=document.getElementById('ghinbox');if(!el)return;ghLast=list.map(p=>ghText(p,course,tee));
+  const cell=v=>`<td>${v==null?'·':ghE(v)}</td>`;
+  el.innerHTML=`<div class="ghsteps"><b>When you want a round to count:</b> open the <b>GHIN app → Post Score</b>, pick <b>${ghE(course||'the course')}</b>${tee?`, <b>${ghE(tee)}</b> tees`:' and your tees'}, today's date (${ghDate()}), then <b>Hole-by-Hole</b>, and enter the gross scores below. GHIN applies the net double bogey limit for you.</div>${note?`<p class="muted">${note}</p>`:''}`+
+  list.map((p,k)=>{const i=ghInfo(p.scores);return `<div class="gh"><div class="ghh"><span><b>${ghE(p.name)}</b> <span class="muted">${i.total!=null?`${i.total} (${i.front} · ${i.back})`:i.front!=null?`Out ${i.front}`:i.back!=null?`In ${i.back}`:''}</span><br><span class="muted" style="font-size:13px">${i.status}</span></span><button class="btn" type="button" data-ghcopy="${k}" aria-label="Copy ${ghE(p.name)}'s scores">Copy</button></div>
+    <div class="scroll"><table class="ghs"><tr><th>Hole</th>${[1,2,3,4,5,6,7,8,9].map(h=>`<th>${h}</th>`).join('')}<th>Out</th></tr><tr><td class="gl">Score</td>${p.scores.slice(0,9).map(cell).join('')}<td><b>${i.front??''}</b></td></tr>
+    <tr><th>Hole</th>${[10,11,12,13,14,15,16,17,18].map(h=>`<th>${h}</th>`).join('')}<th>In</th></tr><tr><td class="gl">Score</td>${p.scores.slice(9,18).map(cell).join('')}<td><b>${i.back??''}</b></td></tr></table></div></div>`}).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ghcopy]');if(!b)return;e.stopImmediatePropagation();const t=ghLast[+b.dataset.ghcopy]||'';
+  const ok=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1500)};try{navigator.clipboard.writeText(t).then(ok,()=>{prompt('Copy these scores:',t)})}catch(x){prompt('Copy these scores:',t)}},true);
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-clear]');if(!x)return;e.preventDefault();e.stopImmediatePropagation();const i=document.querySelector(x.getAttribute('data-clear'));if(i){i.value='';i.focus()}},true);
 /* ---------- lookups ---------- */
 const P=id=>S.players.find(p=>p.id===id);
 const nm=id=>{const p=P(id);return p?esc(p.name||'Player'):'—'};
@@ -472,7 +493,10 @@ function renderCards(){const el=$('#cardv');const rs=S.rounds.filter(r=>r.groups
     if(i===8)h+=sumRow(O===O10?'In':'Out',O.slice(0,9))});
   h+=sumRow(O===O10?'Out':'In',O.slice(9))+sumRow('Total',O)+'</table></div>';
   h+=`<div class="note">${ms.map((m,i)=>`M${i+1}: ${sideNm(m.a)} vs ${sideNm(m.b)} · <b>${shortRes(res[i])}</b> (${subRes(res[i])})`).join('<br>')||'No matches in this group.'}${s?'<br>Underlined score = won the skin.':''}</div>`;
-  el.innerHTML=h}
+  h+=`<h3 class="cond" style="margin-top:22px">Post to GHIN</h3><div id="ghinbox"></div>`;
+  el.innerHTML=h;
+  {const ids=gp.p.filter(id=>id&&P(id)),team=FMT[r.format].team;const list=ids.map(id=>({name:(P(id).name||'Player'),scores:(S.scores[ikey(r,id)]||Array(18).fill(null)).slice()})).filter(p=>!team||p.scores.some(v=>v!=null));
+   renderGhin(list,r.course.name,r.course.tee,team?'Foursomes and scramble rounds are team scores, which GHIN doesn\'t accept as individual rounds. Only players who also kept their own score show here.':'')}}
 
 /* ---------- money ---------- */
 function renderMoney(){const N=money(),c=cup(),ids=S.players.map(p=>p.id);
@@ -524,7 +548,7 @@ function roundBox(r,ri){const f=FMT[r.format],ids=playing(r),P0=`rounds.${ri}`;
       return `<select data-teesel="${ri}">${cur<0?opt('','Pick tees…',''):''}${l.map((t,i)=>opt(i,esc(t.name)+(t.rating&&t.slope?` · ${t.rating} / ${t.slope}`:''),cur)).join('')}${opt('add','+ Add other tees…','')}</select>`})()}</div><div class="fld"><label>Course rating</label>${inp(P0+'.course.rating',r.course.rating,'n','min="50" max="85" step="0.1"')}</div><div class="fld"><label>Slope</label>${inp(P0+'.course.slope',r.course.slope,'n','min="55" max="155"')}</div></div>
     <div class="fld" style="margin-top:8px"><label>Pick a saved course</label><select data-cpick="${ri}">${opt('','Choose…','')}${allCourses().map((c,i)=>opt(i,esc(c.name)+(c.tees&&c.tees.length?' · '+c.tees.length+' tees':''),'')).join('')}</select></div>
     ${(()=>{const i=saveInfoR(r);return `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="savec" data-ri="${ri}" style="background:var(--ink);color:var(--bg)">${esc(i.label)}</button><span class="muted">${esc(i.hint)}</span></div>`})()}
-    ${(()=>{const q=scanR[r.id]||{};return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;background:var(--ink);color:var(--bg)">Scan scorecard<input type="file" data-scan="${ri}" accept="image/*" multiple hidden></label>${q.prev?`<button class="btn" data-act="unscan" data-ri="${ri}">Undo scan</button>`:''}</div><p class="muted" style="margin:4px 0 0">Photo of the card, flat and in good light (pick two photos if the holes are on both sides). Fills in the course, pars, handicaps, and the rating and slope for your tees.</p><div style="display:flex;gap:6px;margin-top:10px"><input data-lq="${ri}" placeholder="Course name and town" value="${esc(r.course.name)}" style="flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px" aria-label="Course to look up"><button class="btn" data-act="lookup" data-ri="${ri}">Look up online</button></div>${q.msg||''}`})()}
+    ${(()=>{const q=scanR[r.id]||{};return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;background:var(--ink);color:var(--bg)">Scan scorecard<input type="file" data-scan="${ri}" accept="image/*" multiple hidden></label>${q.prev?`<button class="btn" data-act="unscan" data-ri="${ri}">Undo scan</button>`:''}</div><p class="muted" style="margin:4px 0 0">Photo of the card, flat and in good light (pick two photos if the holes are on both sides). Fills in the course, pars, handicaps, and the rating and slope for your tees.</p><div style="display:flex;gap:6px;margin-top:10px"><span class="clr"><input data-lq="${ri}" placeholder="Course name and town" value="${esc(r.course.name)}" style="width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 40px 0 10px;font-size:16px" aria-label="Course to look up"><button type="button" class="clrx" data-clear='[data-lq="${ri}"]' aria-label="Clear the search box">×</button></span><button class="btn" data-act="lookup" data-ri="${ri}">Look up online</button></div>${q.msg||''}`})()}
     ${S.rounds.length>1?`<div class="fld" style="margin-top:8px"><label>Copy course from</label><select data-copy="${ri}">${opt('','—','')}${S.rounds.map((x,i)=>i===ri?'':opt(i,esc(x.name)+(x.course.name?' ('+esc(x.course.name)+')':''),'')).join('')}</select></div>`:''}
     <details data-par="${r.id}" ${openPar[r.id]?'open':''}><summary>Par and handicap by hole (par ${parTot(r)}) · tap to view or edit</summary>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${O18.map(x=>`<label><span>${x}</span><input data-p="${P0}.course.${k}.${x-1}" data-ty="i" type="number" inputmode="numeric" min="${k==='par'?3:1}" max="${k==='par'?6:18}" value="${esc(r.course[k][x-1])}"></label>`).join('')}</div>`).join('')}</details>`;
   h+=`<h3 class="cond" style="font-size:17px">Who's playing</h3><div class="chips">${S.players.map(p=>`<label style="border-color:${col(+p.team||0)}"><input type="checkbox" data-play="${ri}" value="${p.id}" ${ids.includes(p.id)?'checked':''}> ${esc(p.name||'Player')}</label>`).join('')||'<span class="muted">Add players first.</span>'}</div>`;
