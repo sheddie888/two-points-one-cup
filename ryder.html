@@ -178,7 +178,8 @@ let fs=null;
 try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
 /* shared course list for every game */
 window.__courses={list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'courses'));return q.docs.map(d=>d.data())},
-  put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})}};
+  put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,deleted:false,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})},
+  del:async name=>{if(!fs)throw new Error('offline');const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';await setDoc(doc(fs,'courses',id),{name,deleted:true,updated:Date.now()},{merge:true})}};
 const url=new URL(location.href);
 let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
@@ -278,13 +279,18 @@ const NSCC_C={name:'North Shore CC (Glen Head)',par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4
 const clGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},clSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let SHARED_C=clGet('golf-courses-shared')||[];
 const okC=c=>c&&c.name&&Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si);
-function allCourses(){const m=new Map(),add=c=>{if(!okC(c))return;const k=c.name.toLowerCase(),o=m.get(k);m.set(k,Object.assign({},o||{},c,{tees:(c.tees&&c.tees.length)?c.tees:((o&&o.tees)||[])}))};
-  (clGet('golf-courses')||[]).forEach(add);SHARED_C.forEach(add);if(!m.has(NSCC_C.name.toLowerCase()))add(NSCC_C);return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
-async function loadSharedCourses(after){try{await (window.__fbReady||Promise.resolve());if(!window.__courses)return;const l=await window.__courses.list();if(Array.isArray(l)){SHARED_C=l.filter(okC);clSet('golf-courses-shared',SHARED_C);after&&after()}}catch(e){}}
+const okS=c=>c&&c.name&&(okC(c)||c.deleted);
+const delNames=()=>new Set(SHARED_C.filter(c=>c&&c.deleted&&c.name).map(c=>c.name.toLowerCase()));
+function allCourses(){const gone=delNames(),m=new Map(),add=c=>{if(!okC(c)||c.deleted||gone.has(c.name.toLowerCase()))return;const k=c.name.toLowerCase(),o=m.get(k);m.set(k,Object.assign({},o||{},c,{tees:(c.tees&&c.tees.length)?c.tees:((o&&o.tees)||[])}))};
+  (clGet('golf-courses')||[]).forEach(add);SHARED_C.forEach(add);if(!m.has(NSCC_C.name.toLowerCase())&&!SHARED_C.some(c=>c&&c.name&&c.name.toLowerCase()===NSCC_C.name.toLowerCase())&&!(clGet('golf-courses-gone')||[]).includes(NSCC_C.name.toLowerCase()))add(NSCC_C);return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+async function loadSharedCourses(after){try{await (window.__fbReady||Promise.resolve());if(!window.__courses)return;const l=await window.__courses.list();if(Array.isArray(l)){SHARED_C=l.filter(okS);clSet('golf-courses-shared',SHARED_C);after&&after()}}catch(e){}}
 async function saveSharedCourse(c){const x={name:String(c.name).trim().slice(0,40),par:c.par.map(Number),si:c.si.map(Number)};if(c.tees&&c.tees.length)x.tees=c.tees;
   const loc=(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==x.name.toLowerCase());loc.push(x);clSet('golf-courses',loc);
-  const i=SHARED_C.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());const merged=Object.assign({},i>=0?SHARED_C[i]:{},x);if(i>=0)SHARED_C[i]=merged;else SHARED_C.push(merged);clSet('golf-courses-shared',SHARED_C);
+  const i=SHARED_C.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());const merged=Object.assign({},i>=0?SHARED_C[i]:{},x,{deleted:false});clSet('golf-courses-gone',(clGet('golf-courses-gone')||[]).filter(n=>n!==x.name.toLowerCase()));if(i>=0)SHARED_C[i]=merged;else SHARED_C.push(merged);clSet('golf-courses-shared',SHARED_C);
   if(!window.__courses)return false;try{await window.__courses.put(x);return true}catch(e){return false}}
+async function deleteSharedCourse(name){const k=String(name).toLowerCase();clSet('golf-courses',(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==k));
+  clSet('golf-courses-gone',[...new Set([...(clGet('golf-courses-gone')||[]),k])]);const i=SHARED_C.findIndex(y=>y&&y.name&&y.name.toLowerCase()===k);if(i>=0)SHARED_C[i]=Object.assign({},SHARED_C[i],{deleted:true});else SHARED_C.push({name,deleted:true});clSet('golf-courses-shared',SHARED_C);
+  if(!window.__courses||!window.__courses.del)return false;try{await window.__courses.del(name);return true}catch(e){return false}}
 /* ---------- lookups ---------- */
 const P=id=>S.players.find(p=>p.id===id);
 const nm=id=>{const p=P(id);return p?esc(p.name||'Player'):'—'};
@@ -475,6 +481,7 @@ function renderSetup(){let h=`<fieldset ${orgOK?'':'disabled'} style="border:0;p
   h+=`<h3 class="cond">Money</h3><div class="grid2"><div class="fld"><label>Cup buy-in per player ($)</label>${inp('money.cup',S.money.cup,'n','min="0"')}</div><div class="fld"><label>Skins buy-in per round ($)</label>${inp('money.skins',S.money.skins,'n','min="0"')}</div><div class="fld"><label>MVP buy-in per player ($)</label>${inp('money.mvp',S.money.mvp,'n','min="0"')}</div><div class="fld"><label>MVP payout split (e.g. 100, or 50,30,20)</label>${inp('money.shares',S.money.shares,'s','maxlength="30"')}</div></div>
     <p class="muted">Cup pot goes to the winning team, split evenly (a tied Cup refunds everyone). Skins pot each round splits by skins won. MVP = most Cup points.</p>`;
   h+=`<h3 class="cond">Rounds</h3>`+S.rounds.map((r,ri)=>roundBox(r,ri)).join('')+`<button class="btn" data-act="addr" style="margin-top:8px">Add round</button>`;
+  {const l=allCourses();h+=`<details style="margin-top:12px"><summary>Manage saved courses (${l.length})</summary><p class="muted" style="margin:0 0 6px">Removing a course takes it off the list for everyone, in every game. Rounds already using it keep their card.</p>${l.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(x.name)}${x.tees&&x.tees.length?` <span class="muted">· ${x.tees.length} tees</span>`:''}</span><button class="btn" data-act="cdel" data-n="${esc(x.name)}">Remove</button></div>`).join('')||'<p class="muted">No saved courses.</p>'}</details>`}
   h+='</fieldset>';
   h+=`<h3 class="cond">Organizer</h3>`;
   if(!orgOK)h+=`<p class="note">Setup is locked by the organizer. Scores can still be entered.</p><button class="btn" data-act="orgin">Enter organizer PIN</button>`;
@@ -560,7 +567,7 @@ document.addEventListener('change',e=>{const t=e.target;
       if(sc.tees.length===1){const t0=sc.tees[0];r2.course.tee=t0.name;if(t0.rating)r2.course.rating=t0.rating;if(t0.slope)r2.course.slope=t0.slope;q.teePick=0}
       else if(sc.tees.length>1){const i=sc.tees.findIndex(x=>r2.course.tee&&x.name.toLowerCase()===String(r2.course.tee).toLowerCase());if(i>=0){q.teePick=i;const t0=sc.tees[i];if(t0.rating)r2.course.rating=t0.rating;if(t0.slope)r2.course.slope=t0.slope}}
       const w=scanWarn(r2.course,sc);if(sc.tees.length>1&&q.teePick==null)w.unshift('Pick your tees below to fill in the rating and slope.');if(!sc.tees.length)w.push('No tee rating or slope found on the card. Enter them from the card or the GHIN app.');
-      const saved=!!r2.course.name;if(saved)saveSharedCourse({name:r2.course.name,par:r2.course.par,si:r2.course.si,tees:sc.tees});q.msg=`<div class="note"><b>Scanned${sc.name?': '+esc(sc.name):''}.</b> Check the numbers against the card${w.length?':<br>'+w.map(esc).join('<br>'):'. Everything adds up.'}<br>${saved?'Saved to the course list for everyone, with its tees.':'Type the course name, then tap Save course to keep it.'}</div>`;changed();render()})
+      q.msg=`<div class="note"><b>Scanned${sc.name?': '+esc(sc.name):''}.</b> Check the numbers against the card${w.length?':<br>'+w.map(esc).join('<br>'):'. Everything adds up.'}<br>Not saved to the course list yet. If the numbers look right${r2.course.name?'':', type the course name and'} tap <b>Save course</b> (it keeps every tee).</div>`;changed();render()})
     .catch(err=>{q.msg=`<p class="note">${esc(err.message||'Scan failed.')}</p>`;render()});return}
   if(t.dataset.cpick!=null){if(!orgOK||t.value==='')return;const r=S.rounds[+t.dataset.cpick],c=allCourses()[+t.value];if(!c)return;r.course.name=c.name;r.course.par=c.par.slice();r.course.si=c.si.slice();
     const tees=c.tees||[];const q=scanR[r.id]={tees,teePick:null,msg:''};if(tees.length===1){q.teePick=0}else{const i=tees.findIndex(x=>r.course.tee&&x.name.toLowerCase()===String(r.course.tee).toLowerCase());if(i>=0)q.teePick=i}
@@ -614,9 +621,9 @@ document.addEventListener('click',async e=>{
         if(sc.tees.length===1){const t0=sc.tees[0];r2.course.tee=t0.name;if(t0.rating)r2.course.rating=t0.rating;if(t0.slope)r2.course.slope=t0.slope;qq.teePick=0}
         else if(sc.tees.length>1){const i=sc.tees.findIndex(x=>r2.course.tee&&x.name.toLowerCase()===String(r2.course.tee).toLowerCase());if(i>=0){qq.teePick=i;const t0=sc.tees[i];if(t0.rating)r2.course.rating=t0.rating;if(t0.slope)r2.course.slope=t0.slope}}
         const w=scanWarn(r2.course,sc);if(sc.tees.length>1&&qq.teePick==null)w.unshift('Pick your tees below to fill in the rating and slope.');if(!sc.tees.length)w.push('No tee rating or slope found. Enter them from the card or the GHIN app.');
-        const saved=!!r2.course.name;if(saved)saveSharedCourse({name:r2.course.name,par:r2.course.par,si:r2.course.si,tees:sc.tees});
-        qq.msg=`<div class="note"><b>Found${sc.name?': '+esc(sc.name):''}.</b> Check the numbers against the card${w.length?':<br>'+w.map(esc).join('<br>'):'. Everything adds up.'}${srcLine(sc)}${saved?'<br>Saved to the course list for everyone, with its tees.':''}</div>`;changed();render()})
+        qq.msg=`<div class="note"><b>Found${sc.name?': '+esc(sc.name):''}.</b> Check the numbers against the card${w.length?':<br>'+w.map(esc).join('<br>'):'. Everything adds up.'}${srcLine(sc)}<br>Not saved to the course list yet. If this is the right course, tap <b>Save course</b> (it keeps every tee). If not, tap <b>Undo scan</b> and try adding the town and state.</div>`;changed();render()})
       .catch(err=>{qq.msg=`<p class="note">${esc(err.message||'Lookup failed.')}</p>`;render()});return}
+    case'cdel':{const n=b.getAttribute('data-n');if(!confirm('Remove "'+n+'" from the course list for everyone?'))return;b.textContent='Removing…';deleteSharedCourse(n).then(()=>render());return}
     case'unscan':{const q=scanR[r.id];if(q&&q.prev){r.course=q.prev}delete scanR[r.id];break}
     case'upr':[S.rounds[ri-1],S.rounds[ri]]=[S.rounds[ri],S.rounds[ri-1]];break;
     case'sugg':if(r.groups.some(gp=>gp.m.some(m=>{const x=mres(r,m);return x.thru}))&&!confirm('Scores exist for this round. Regroup anyway? Match scores for changed matchups will no longer count.'))return;suggest(ri);break;

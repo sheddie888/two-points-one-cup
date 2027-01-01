@@ -95,6 +95,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 </style>
 <style>.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.bet{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}</style>
 <style>.cg18{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.cg18 label{display:grid;text-align:center;font-size:12px;color:var(--mute)}.cg18 input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px;width:100%;padding:0;color:inherit}@media(max-width:560px){.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}</style>
+<style>#coursebox .muted{color:var(--mute);font-size:14px}#coursebox .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}#coursebox .fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}#coursebox select,#coursebox .fld input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;width:100%;color:inherit}#coursebox details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -184,7 +185,8 @@ let fs=null;
 try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
 /* shared course list for every game */
 window.__courses={list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'courses'));return q.docs.map(d=>d.data())},
-  put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})}};
+  put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,deleted:false,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})},
+  del:async name=>{if(!fs)throw new Error('offline');const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';await setDoc(doc(fs,'courses',id),{name,deleted:true,updated:Date.now()},{merge:true})}};
 const url=new URL(location.href);
 let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
@@ -419,13 +421,18 @@ const cEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const clGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},clSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let SHARED_C=clGet('golf-courses-shared')||[];
 const okC=c=>c&&c.name&&Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si);
-function allCourses(){const m=new Map(),add=c=>{if(!okC(c))return;const k=c.name.toLowerCase(),o=m.get(k);m.set(k,Object.assign({},o||{},c,{tees:(c.tees&&c.tees.length)?c.tees:((o&&o.tees)||[])}))};
-  (clGet('golf-courses')||[]).forEach(add);SHARED_C.forEach(add);if(!m.has(NSCC_C.name.toLowerCase()))add(NSCC_C);return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
-async function loadSharedCourses(after){try{await (window.__fbReady||Promise.resolve());if(!window.__courses)return;const l=await window.__courses.list();if(Array.isArray(l)){SHARED_C=l.filter(okC);clSet('golf-courses-shared',SHARED_C);after&&after()}}catch(e){}}
+const okS=c=>c&&c.name&&(okC(c)||c.deleted);
+const delNames=()=>new Set(SHARED_C.filter(c=>c&&c.deleted&&c.name).map(c=>c.name.toLowerCase()));
+function allCourses(){const gone=delNames(),m=new Map(),add=c=>{if(!okC(c)||c.deleted||gone.has(c.name.toLowerCase()))return;const k=c.name.toLowerCase(),o=m.get(k);m.set(k,Object.assign({},o||{},c,{tees:(c.tees&&c.tees.length)?c.tees:((o&&o.tees)||[])}))};
+  (clGet('golf-courses')||[]).forEach(add);SHARED_C.forEach(add);if(!m.has(NSCC_C.name.toLowerCase())&&!SHARED_C.some(c=>c&&c.name&&c.name.toLowerCase()===NSCC_C.name.toLowerCase())&&!(clGet('golf-courses-gone')||[]).includes(NSCC_C.name.toLowerCase()))add(NSCC_C);return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+async function loadSharedCourses(after){try{await (window.__fbReady||Promise.resolve());if(!window.__courses)return;const l=await window.__courses.list();if(Array.isArray(l)){SHARED_C=l.filter(okS);clSet('golf-courses-shared',SHARED_C);after&&after()}}catch(e){}}
 async function saveSharedCourse(c){const x={name:String(c.name).trim().slice(0,40),par:c.par.map(Number),si:c.si.map(Number)};if(c.tees&&c.tees.length)x.tees=c.tees;
   const loc=(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==x.name.toLowerCase());loc.push(x);clSet('golf-courses',loc);
-  const i=SHARED_C.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());const merged=Object.assign({},i>=0?SHARED_C[i]:{},x);if(i>=0)SHARED_C[i]=merged;else SHARED_C.push(merged);clSet('golf-courses-shared',SHARED_C);
+  const i=SHARED_C.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());const merged=Object.assign({},i>=0?SHARED_C[i]:{},x,{deleted:false});clSet('golf-courses-gone',(clGet('golf-courses-gone')||[]).filter(n=>n!==x.name.toLowerCase()));if(i>=0)SHARED_C[i]=merged;else SHARED_C.push(merged);clSet('golf-courses-shared',SHARED_C);
   if(!window.__courses)return false;try{await window.__courses.put(x);return true}catch(e){return false}}
+async function deleteSharedCourse(name){const k=String(name).toLowerCase();clSet('golf-courses',(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==k));
+  clSet('golf-courses-gone',[...new Set([...(clGet('golf-courses-gone')||[]),k])]);const i=SHARED_C.findIndex(y=>y&&y.name&&y.name.toLowerCase()===k);if(i>=0)SHARED_C[i]=Object.assign({},SHARED_C[i],{deleted:true});else SHARED_C.push({name,deleted:true});clSet('golf-courses-shared',SHARED_C);
+  if(!window.__courses||!window.__courses.del)return false;try{await window.__courses.del(name);return true}catch(e){return false}}
 const cList=allCourses;
 function ensureCourse(){if(!S.course||!Array.isArray(S.course.par)||S.course.par.length!==18||!Array.isArray(S.course.si)){const l=cLS.get('golf-last-course');S.course=JSON.parse(JSON.stringify(l&&Array.isArray(l.par)?l:GEN_C))}if(S.course.name==null)S.course.name=''}
 let scanMsg='',scanPrev=null,scanOpen=false;
@@ -438,26 +445,29 @@ function renderCourse(){ensureCourse();const c=S.course,sub=document.getElementB
   <div style="display:flex;gap:6px;margin-top:10px"><input id="clq" placeholder="Course name and town" value="${cEsc(c.name)}" style="flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;color:inherit" aria-label="Course to look up"><button class="btn" id="clook" type="button">Look up online</button></div>${scanMsg}
   <details ${c.name&&!scanOpen?'':'open'}><summary>Par and stroke index (par ${pt})</summary><p class="muted" style="margin:0 0 6px">Copy these from the course's scorecard. Strokes fall on stroke index 1 (the hardest hole) first.</p>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${c[k].map((v,i)=>`<label><span>${i+1}</span><input data-cc="${k}" data-h="${i}" type="number" inputmode="numeric" value="${cEsc(v)}" aria-label="${k==='par'?'Par':'Stroke index'} hole ${i+1}"></label>`).join('')}</div>`).join('')}</details>
   ${dup?'<p class="note">The stroke index has a repeat. Each number from 1 to 18 should appear once.</p>':''}
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="csave" type="button">Save course</button><span class="muted">Saved courses show up for everyone, in every game.</span></div>`}
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="csave" type="button">Save course</button><span class="muted">Saved courses show up for everyone, in every game.</span></div>
+  ${(()=>{const l=cList();return `<details style="margin-top:8px"><summary>Manage saved courses (${l.length})</summary><p class="muted" style="margin:0 0 6px">Removing a course takes it off the list for everyone. Rounds already using it keep their card.</p>${l.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${cEsc(x.name)}</span><button class="btn" type="button" data-cdel="${cEsc(x.name)}" aria-label="Remove ${cEsc(x.name)}">Remove</button></div>`).join('')||'<p class="muted">No saved courses.</p>'}</details>`})()}`}
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#coursebox'))return;if(t.id==='clq'){e.stopImmediatePropagation();return}e.stopImmediatePropagation();if(!canWrite){renderCourse();return}ensureCourse();
   if(t.id==='cfile'){const fs=[...(t.files||[])];t.value='';if(!fs.length)return;try{document.activeElement.blur()}catch(x){}scanMsg='<p class="note">Reading the scorecard… this takes about 10 seconds.</p>';renderCourse();
     scanCard(fs).then(sc=>{ensureCourse();scanPrev=JSON.parse(JSON.stringify(S.course));S.course={name:sc.name||S.course.name,par:mergeRow(S.course.par,sc.par),si:mergeRow(S.course.si,sc.si)};const w=scanWarn(S.course,sc);
-      scanMsg=`<div class="note"><b>Scanned${sc.name?': '+cEsc(sc.name):''}.</b> Check the numbers below against the card${w.length?':<br>'+w.map(cEsc).join('<br>'):'. Everything adds up.'}</div>`;scanOpen=true;cLS.set('golf-last-course',S.course);if(S.course.name){saveSharedCourse(Object.assign({},S.course,{tees:sc.tees}));scanMsg=scanMsg.replace('</div>','<br>Saved to the course list for everyone.</div>')}else scanMsg=scanMsg.replace('</div>','<br>Type the course name, then tap Save course to keep it.</div>');changed();render()})
+      scanMsg=`<div class="note"><b>Scanned${sc.name?': '+cEsc(sc.name):''}.</b> Check the numbers below against the card${w.length?':<br>'+w.map(cEsc).join('<br>'):'. Everything adds up.'}</div>`;scanOpen=true;cLS.set('golf-last-course',S.course);window.__lastTees={name:S.course.name,tees:sc.tees};scanMsg=scanMsg.replace('</div>','<br>Not saved to the course list yet. If the numbers look right'+(S.course.name?'':', type the course name and')+' tap <b>Save course</b>.</div>');changed();render()})
     .catch(err=>{scanMsg=`<p class="note">${cEsc(err.message||'Scan failed.')}</p>`;renderCourse()});return}
   if(t.id==='cpick'){if(t.value==='')return;S.course=JSON.parse(JSON.stringify(cList()[+t.value]))}
   else if(t.id==='cname')S.course.name=t.value.trim().slice(0,40);
   else if(t.dataset.cc){const v=Math.round(+t.value),k=t.dataset.cc;if(k==='par'&&v>=3&&v<=6||k==='si'&&v>=1&&v<=18)S.course[k][+t.dataset.h]=v}
   cLS.set('golf-last-course',S.course);try{t.blur()}catch(x){}changed();render()},true);
+document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-cdel]');if(!d)return;e.stopImmediatePropagation();const n=d.getAttribute('data-cdel');if(!confirm('Remove "'+n+'" from the course list for everyone?'))return;
+  d.textContent='Removing…';deleteSharedCourse(n).then(()=>{const el=document.getElementById('coursebox');if(el&&el.contains(document.activeElement))document.activeElement.blur();renderCourse();const dd=document.querySelector('#coursebox details:last-of-type');if(dd)dd.open=true})},true);
 document.addEventListener('click',e=>{const lb=e.target.closest&&e.target.closest('#clook');if(!lb)return;e.stopImmediatePropagation();if(!canWrite)return;const q=(document.getElementById('clq').value||'').trim();if(q.length<3){alert('Type the course name (and town) first.');return}
   try{document.activeElement.blur()}catch(x){}scanMsg='<p class="note">Searching the web for the scorecard… this can take up to a minute.</p>';renderCourse();
   lookupCourse(q).then(sc=>{ensureCourse();if(sc.par.every(v=>v==null)){scanMsg=`<p class="note">Couldn't find the hole-by-hole card for that course online. ${cEsc(sc.notes)} Try adding the town, or scan the card.</p>`;renderCourse();return}
     scanPrev=JSON.parse(JSON.stringify(S.course));S.course={name:sc.name||S.course.name,par:mergeRow(S.course.par,sc.par),si:mergeRow(S.course.si,sc.si)};const w=scanWarn(S.course,sc);
     scanMsg=`<div class="note"><b>Found${sc.name?': '+cEsc(sc.name):''}.</b> Check the numbers below against the card${w.length?':<br>'+w.map(cEsc).join('<br>'):'. Everything adds up.'}${srcLine(sc)}</div>`;scanOpen=true;cLS.set('golf-last-course',S.course);
-    if(S.course.name){saveSharedCourse(Object.assign({},S.course,{tees:sc.tees}));scanMsg=scanMsg.replace(/<\/div>$/,'<br>Saved to the course list for everyone.</div>')}changed();render()})
+    window.__lastTees={name:S.course.name,tees:sc.tees};scanMsg=scanMsg.replace(/<\/div>$/,'<br>Not saved to the course list yet. If this is the right course, tap <b>Save course</b>. If not, tap <b>Undo scan</b> and try adding the town and state.</div>');changed();render()})
   .catch(err=>{scanMsg=`<p class="note">${cEsc(err.message||'Lookup failed.')}</p>`;renderCourse()})},true);
 document.addEventListener('click',e=>{const u=e.target.closest&&e.target.closest('#cundo');if(!u)return;e.stopImmediatePropagation();if(!canWrite||!scanPrev)return;S.course=scanPrev;scanPrev=null;scanMsg='';scanOpen=false;cLS.set('golf-last-course',S.course);changed();render()},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#csave');if(!b)return;e.stopImmediatePropagation();ensureCourse();if(!S.course.name){alert('Give the course a name first.');return}
-  b.textContent='Saving…';saveSharedCourse(S.course).then(ok=>{b.textContent=ok?'Saved for everyone':'Saved on this phone';setTimeout(()=>{b.textContent='Save course'},1800)})},true);
+  b.textContent='Saving…';const lt=window.__lastTees;saveSharedCourse(Object.assign({},S.course,lt&&lt.name===S.course.name?{tees:lt.tees}:{})).then(ok=>{try{b.blur()}catch(x){}renderCourse();const nb=document.getElementById('csave');if(nb){nb.textContent=ok?'Saved for everyone':'Saved on this phone';setTimeout(()=>{nb.textContent='Save course'},1800)}})},true);
 loadSharedCourses(()=>{try{renderCourse()}catch(e){}});
 
 window.__DEF=JSON.parse(JSON.stringify(DEF));
