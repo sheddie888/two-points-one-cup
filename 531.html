@@ -52,6 +52,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--p0);outline-off
   <div class="stand" id="stand"></div>
   <div class="pay" id="pay"></div>
 </div></header>
+<style>nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}nav.tabs a{flex:1;text-align:center;padding:12px 8px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}nav.tabs a.on{color:var(--ink);border-bottom-color:var(--ink)}.rules li{margin:6px 0}</style>
+<nav class="tabs" aria-label="Sections"><div class="wrap"><a href="#setup" data-t="setup">Setup</a><a href="#play" data-t="play">Play</a><a href="#card" data-t="card">Card</a><a href="#money" data-t="money">Money</a><a href="#rules" data-t="rules">Rules</a></div></nav>
 <div class="wrap"><div id="rbar" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px"></div><p id="note" style="margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px">Connecting…</p></div>
 <div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
   <div style="display:flex;align-items:center;gap:12px"><img src="logo-531.svg" alt="" width="56" height="56"><h1 class="cond" style="margin:0;font-size:32px">5-3-1</h1></div>
@@ -77,11 +79,10 @@ h2{font-size:24px;line-height:1.1;margin:0 0 10px}
 @media(max-width:560px){.setup{grid-template-columns:1fr}}
 </style>
 <main class="wrap">
-<section>
-  <h2 class="cond">Course</h2><div id="coursebox"></div>
-</section>
-<section>
-  <h2 class="cond">Players and stakes</h2>
+<section id="v-setup" hidden>
+  <h2 class="cond">Setup</h2>
+  <h3 class="cond">Course</h3><div id="coursebox"></div>
+  <h3 class="cond" style="margin-top:22px">Players and stakes</h3>
   <div class="setup" id="setup"></div>
   <div class="row2">
     <div class="fld" style="width:140px"><label for="rate">Dollars per point</label><input id="rate" type="number" inputmode="decimal" min="0" step="0.5"></div>
@@ -109,8 +110,7 @@ h2{font-size:24px;line-height:1.1;margin:0 0 10px}
 .pl .pt small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
 .saved{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
 </style>
-<section>
-  <h2 class="cond">Enter scores</h2>
+<section id="v-play" hidden>
   <div class="holehd"><button class="nav2" id="prev" aria-label="Previous hole">‹</button><div class="meta"><div class="num cond" id="hn">Hole 1</div><span id="hm"></span></div><button class="nav2" id="next" aria-label="Next hole">›</button></div>
   <div class="strip" id="strip"></div>
   <div id="entry"></div>
@@ -131,13 +131,15 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
 .cg input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px}
 </style>
-<section>
+<section id="v-card" hidden>
   <h2 class="cond">Card</h2>
   <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Gross scores, with dots on stroke holes. Points per hole in the right three columns: 5 for low net, 3 middle, 1 high. Ties share: two tied low get 4 each, two tied high get 2 each, all three tied get 3.</p>
   <div class="scroll"><table id="card"></table></div>
 
   <div style="height:40px"></div>
 </section>
+<section id="v-money" hidden><h2 class="cond">Money</h2><div id="moneyv"></div></section>
+<section id="v-rules" hidden><h2 class="cond">Rules</h2><div class="rules" id="rulesv"></div></section>
 </main>
 
 <script src="config.js"></script>
@@ -218,6 +220,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEF={players:[{name:'Player 1',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0}],rate:1,
   scores:[Array(18).fill(null),Array(18).fill(null),Array(18).fill(null)]};
+let tab=null;{const h0=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h0))tab=h0}
 let S=JSON.parse(JSON.stringify(DEF)),hole=1,db=null,pend=false,busy=false,again=false,timer=null,canWrite=true;
 try{hole=+localStorage.getItem('h531')||1}catch(e){}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -242,8 +245,20 @@ function render(){renderCourse();
   $('#pay').innerHTML=thru?(pays.length?pays.map(p=>`<div>${p}</div>`).join(''):'<div>All square so far.</div>')+`<div style="opacity:.7;font-size:13px">Thru ${thru} · $${r} a point · each pair settles the points difference</div>`:'<div style="opacity:.75">No holes scored yet.</div>';
   $('#setup').innerHTML=[0,1,2].map(i=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px"><div class="fld"><label for="n${i}" style="color:var(--p${i})">Player ${i+1}</label><input id="n${i}" data-k="name" data-i="${i}" value="${esc(S.players[i].name)}" maxlength="20"></div><div class="fld"><label for="s${i}">Strokes</label><input id="s${i}" data-k="strokes" data-i="${i}" type="number" inputmode="numeric" min="0" max="54" value="${esc(S.players[i].strokes)}"></div></div>`).join('');
   $('#rate').value=S.rate;
-  renderHole();renderCard();
+  renderHole();renderCard();renderMoney531();renderRules531();
+  const cur=tab||(S.scores.some(r=>r.some(v=>v!=null))?'play':'setup');
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===cur));['play','card','money','setup','rules'].forEach(x=>{const el=document.getElementById('v-'+x);if(el)el.hidden=x!==cur});
 }
+function renderMoney531(){const {t,thru}=totals(),m=money(t),r=+S.rate||0;
+  let h=`<div class="scroll"><table><thead><tr><th style="text-align:left">Player</th><th>Points</th><th>Money</th></tr></thead><tbody>${[0,1,2].map(i=>`<tr><td style="text-align:left;color:var(--p${i});font-weight:700">${nm(i)}</td><td>${t[i]}</td><td style="font-weight:700;color:${m[i]>0.004?'var(--up)':m[i]<-0.004?'var(--dn)':'inherit'}">${fmt(m[i])}</td></tr>`).join('')}</tbody></table></div>`;
+  const pays=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(t[a]<t[b]&&r)pays.push(`${nm(a)} pays ${nm(b)} ${fmt((t[b]-t[a])*r).replace('+','')}`);
+  h+=`<h3 class="cond" style="margin-top:18px">Who pays whom</h3>${thru?(pays.length?pays.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">${p}</div>`).join(''):'<p>All square so far.</p>'):'<p style="color:var(--mute)">No holes scored yet.</p>'}<p style="font-size:13px;color:var(--mute)">Thru ${thru} · $${r} a point · each pair settles the difference in points.</p>`;
+  $('#moneyv').innerHTML=h}
+function renderRules531(){const r=+S.rate||0;$('#rulesv').innerHTML=`<ul>
+  <li>Three players. On every hole the low net score gets <b>5</b> points, the middle gets <b>3</b> and the high gets <b>1</b>: 9 points a hole.</li>
+  <li>Ties share: two tied for low get 4 each (the other gets 1); two tied for high get 2 each (the low gets 5); all three tied get 3 each.</li>
+  <li>Net scores: each player's strokes (set in Setup, usually off the low player from GHIN) fall on the hardest holes first by the course's stroke index. More than 18 strokes gives a second stroke on the hardest holes.</li>
+  <li>Money: $${r} a point. Each pair settles the difference in their points, so the Money tab shows each player's net and who pays whom.</li></ul>`}
 function renderHole(){
   const h=hole,p=pts(h);
   $('#hn').textContent='Hole '+h;$('#hm').textContent=`Par ${S.course.par[h-1]} · Stroke index ${S.course.si[h-1]}`;
@@ -272,6 +287,8 @@ async function save(){
   busy=false;if(again){again=false;save()}else if(!timer){pend=false;window.__pend=false}
 }
 function changed(){if(!window.__loaded)return;pend=true;window.__pend=true;clearTimeout(timer);timer=setTimeout(()=>{timer=null;save()},500)}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('nav.tabs a');if(!a)return;e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'',location.search+'#'+tab)}catch(x){}render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h)){tab=h;render()}});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go){hole=+b.dataset.go}
