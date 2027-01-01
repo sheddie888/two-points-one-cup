@@ -121,6 +121,15 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled button{opacit
 ul{padding-left:20px}
 @media(max-width:560px){.prow{grid-template-columns:minmax(0,1fr) 62px 104px 44px}.prow select{padding:0 4px}.prow3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.prow3>span{grid-column:1/-1}.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
+<style>/* expandable sections: blue text with a +/− box so it's clear they open */
+:root{--link:#1d5fbf}@media (prefers-color-scheme:dark){:root{--link:#7fb2f0}}
+details>summary{list-style:none;color:var(--link);gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:'+';flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:1.5px solid currentColor;font-weight:700;font-size:17px;line-height:1}
+details[open]>summary::before{content:'−'}
+details>summary:hover{text-decoration:underline}
+.gbox>summary{color:inherit}.gbox>summary:hover{text-decoration:none}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">

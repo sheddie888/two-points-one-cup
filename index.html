@@ -95,6 +95,15 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 </style>
 <style>.cg18{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.cg18 label{display:grid;text-align:center;font-size:12px;color:var(--mute)}.cg18 input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px;width:100%;padding:0;color:inherit}@media(max-width:560px){.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}</style>
 <style>#coursebox .muted{color:var(--mute);font-size:14px}#coursebox .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}#coursebox .fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}#coursebox select,#coursebox .fld input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;width:100%;color:inherit}#coursebox details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}</style>
+<style>/* expandable sections: blue text with a +/− box so it's clear they open */
+:root{--link:#1d5fbf}@media (prefers-color-scheme:dark){:root{--link:#7fb2f0}}
+details>summary{list-style:none;color:var(--link);gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:'+';flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:1.5px solid currentColor;font-weight:700;font-size:17px;line-height:1}
+details[open]>summary::before{content:'−'}
+details>summary:hover{text-decoration:underline}
+.gbox>summary{color:inherit}.gbox>summary:hover{text-decoration:none}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
