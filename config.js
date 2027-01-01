@@ -7,3 +7,5 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "245765010433",
   appId: "1:245765010433:web:103f5b8997473b5a0c3c00"
 };
+
+window.SCAN_URL='https://golf-scan.edward-b-wong.workers.dev';

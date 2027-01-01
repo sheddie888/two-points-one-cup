@@ -164,7 +164,7 @@ window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,setDoc,getDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot,runTransaction,collection,getDocs} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $=s=>document.querySelector(s);
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
@@ -182,6 +182,9 @@ function diff(a,b,path=[],out=[]){
 function applyDiff(t,changes){const r=JSON.parse(JSON.stringify(t));for(const [p,v] of changes){if(!p.length)return JSON.parse(JSON.stringify(v));let o=r;for(let i=0;i<p.length-1;i++){if(!isObj(o[p[i]]))o[p[i]]=typeof p[i+1]==='number'?[]:{};o=o[p[i]]}o[p[p.length-1]]=v}return r}
 let fs=null;
 try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+/* shared course list for every game */
+window.__courses={list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'courses'));return q.docs.map(d=>d.data())},
+  put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})}};
 const url=new URL(location.href);
 let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
@@ -364,9 +367,9 @@ async function save(){
   if(busy){again=true;return}busy=true;$('#saved').textContent='Saving…';
   try{await db.doc('rounds/current').set(clone(S));$('#saved').textContent='Saved'}
   catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
-  busy=false;if(again){again=false;save()}else{pend=false;window.__pend=false}
+  busy=false;if(again){again=false;save()}else if(!timer){pend=false;window.__pend=false}
 }
-function changed(){if(!window.__loaded)return;pend=true;window.__pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+function changed(){if(!window.__loaded)return;pend=true;window.__pend=true;clearTimeout(timer);timer=setTimeout(()=>{timer=null;save()},500)}
 function renderTabs(){document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));TABS.forEach(t=>$('#v-'+t).hidden=t!==tab)}
 document.addEventListener('click',e=>{
   const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'',location.search+'#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
@@ -385,27 +388,77 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{const t=e.target;if(!canWrite){render();return}if(onChange(t)!==false){changed();render()}});
 let hashed=false;{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;hashed=true}else tab='setup'}
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;render()}});
+/* scorecard scanning (photo -> your scanner -> numbers) */
+const SCAN_URL=window.SCAN_URL||'';
+async function scShrink(file){const u=URL.createObjectURL(file);try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open that photo.'));i.src=u});
+  const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85).split(',')[1]}finally{URL.revokeObjectURL(u)}}
+async function scanCard(files){if(!SCAN_URL)throw new Error('Scanning isn\'t switched on yet: add your scanner address to config.js.');
+  const images=[];for(const f of [...files].slice(0,3))images.push(await scShrink(f));
+  return parseCard(await scPost({images}))}
+async function scPost(body){const r=await fetch(SCAN_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error)throw new Error(j.error||('That didn\'t work ('+r.status+').'));return j}
+async function lookupCourse(q){if(!SCAN_URL)throw new Error('Online lookup isn\'t switched on yet: add your scanner address to config.js.');return parseCard(await scPost({mode:'lookup',query:q}))}
+function parseCard(j){
+  const arr=a=>Array.isArray(a)?Array.from({length:18},(_,i)=>{const n=parseInt(a[i],10);return isFinite(n)?n:null}):Array(18).fill(null);
+  return{name:String(j.name||'').trim().slice(0,40),par:arr(j.par),si:arr(j.si),total:parseInt(j.par_total,10)||null,
+    tees:(Array.isArray(j.tees)?j.tees:[]).filter(t=>t&&t.name).map(t=>({name:String(t.name).slice(0,20),rating:+t.rating||null,slope:+t.slope||null})),notes:String(j.notes||'').slice(0,200),
+    source:/^https?:\/\//.test(String(j.source||''))?String(j.source).slice(0,300):'',options:(Array.isArray(j.options)?j.options:[]).map(x=>String(x).slice(0,60)).slice(0,5)}}
+const srcLine=sc=>{if(!sc.source)return'';let h='';try{h=new URL(sc.source).hostname.replace(/^www\./,'')}catch(e){}const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return `<br>Source: <a href="${e(sc.source)}" target="_blank" rel="noopener">${e(h||'link')}</a>${sc.options.length?'. Similar names: '+sc.options.map(e).join(', '):''}`};
+function scanWarn(c,scan){const w=[];const np=scan.par.filter(v=>v==null).length,ns=scan.si.filter(v=>v==null).length;
+  if(np)w.push(`${np} par${np>1?'s':''} couldn't be read (kept the old value).`);if(ns)w.push(`${ns} handicap number${ns>1?'s':''} couldn't be read (kept the old value).`);
+  const si=c.si.map(Number);if(new Set(si).size!==18||si.some(v=>v<1||v>18))w.push('The handicap row should use each number 1 to 18 once. Check it against the card.');
+  const pt=c.par.reduce((a,b)=>a+(+b||0),0);if(scan.total&&scan.total!==pt)w.push(`Pars add up to ${pt}, but the card's total says ${scan.total}.`);
+  if(scan.notes)w.push('Reader note: '+scan.notes);return w}
+const mergeRow=(old,neu)=>neu.map((v,i)=>v==null?old[i]:v);
 /* course card: any course, saved on this phone and shared by every game */
 const GEN_C={name:'',par:[4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5],si:[7,11,15,1,5,13,17,9,3,8,12,16,2,6,14,18,10,4]};
 const NSCC_C={name:'North Shore CC (Glen Head)',par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]};
 const cLS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const cEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cList=()=>{const l=(cLS.get('golf-courses')||[]).filter(c=>c&&c.name&&Array.isArray(c.par));return l.some(c=>c.name===NSCC_C.name)?l:[...l,NSCC_C]};
+/* shared course list: saved in Firebase for everyone, with a copy on this phone for offline */
+const clGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},clSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let SHARED_C=clGet('golf-courses-shared')||[];
+const okC=c=>c&&c.name&&Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si);
+function allCourses(){const m=new Map(),add=c=>{if(!okC(c))return;const k=c.name.toLowerCase(),o=m.get(k);m.set(k,Object.assign({},o||{},c,{tees:(c.tees&&c.tees.length)?c.tees:((o&&o.tees)||[])}))};
+  (clGet('golf-courses')||[]).forEach(add);SHARED_C.forEach(add);if(!m.has(NSCC_C.name.toLowerCase()))add(NSCC_C);return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+async function loadSharedCourses(after){try{await (window.__fbReady||Promise.resolve());if(!window.__courses)return;const l=await window.__courses.list();if(Array.isArray(l)){SHARED_C=l.filter(okC);clSet('golf-courses-shared',SHARED_C);after&&after()}}catch(e){}}
+async function saveSharedCourse(c){const x={name:String(c.name).trim().slice(0,40),par:c.par.map(Number),si:c.si.map(Number)};if(c.tees&&c.tees.length)x.tees=c.tees;
+  const loc=(clGet('golf-courses')||[]).filter(y=>y&&y.name&&y.name.toLowerCase()!==x.name.toLowerCase());loc.push(x);clSet('golf-courses',loc);
+  const i=SHARED_C.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());const merged=Object.assign({},i>=0?SHARED_C[i]:{},x);if(i>=0)SHARED_C[i]=merged;else SHARED_C.push(merged);clSet('golf-courses-shared',SHARED_C);
+  if(!window.__courses)return false;try{await window.__courses.put(x);return true}catch(e){return false}}
+const cList=allCourses;
 function ensureCourse(){if(!S.course||!Array.isArray(S.course.par)||S.course.par.length!==18||!Array.isArray(S.course.si)){const l=cLS.get('golf-last-course');S.course=JSON.parse(JSON.stringify(l&&Array.isArray(l.par)?l:GEN_C))}if(S.course.name==null)S.course.name=''}
+let scanMsg='',scanPrev=null,scanOpen=false;
 function renderCourse(){ensureCourse();const c=S.course,sub=document.getElementById('csub');if(sub)sub.textContent=c.name?' · '+c.name:'';
   const el=document.getElementById('coursebox');if(!el||el.contains(document.activeElement))return;
   const pt=c.par.reduce((a,b)=>a+(+b||0),0),dup=new Set(c.si.map(Number)).size!==18;
   el.innerHTML=`<div class="grid2"><div class="fld"><label for="cpick">Pick a saved course</label><select id="cpick"><option value="">${c.name?'Playing: '+cEsc(c.name):'Choose…'}</option>${cList().map((x,i)=>`<option value="${i}">${cEsc(x.name)}</option>`).join('')}</select></div><div class="fld"><label for="cname">Course name</label><input id="cname" maxlength="40" value="${cEsc(c.name)}" placeholder="e.g. Bethpage Black"></div></div>
-  <details ${c.name?'':'open'}><summary>Par and stroke index (par ${pt})</summary><p class="muted" style="margin:0 0 6px">Copy these from the course's scorecard. Strokes fall on stroke index 1 (the hardest hole) first.</p>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${c[k].map((v,i)=>`<label><span>${i+1}</span><input data-cc="${k}" data-h="${i}" type="number" inputmode="numeric" value="${cEsc(v)}" aria-label="${k==='par'?'Par':'Stroke index'} hole ${i+1}"></label>`).join('')}</div>`).join('')}</details>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;background:var(--ink);color:var(--bg)">Scan scorecard<input type="file" id="cfile" accept="image/*" multiple hidden></label>${scanPrev?'<button class="btn" id="cundo" type="button">Undo scan</button>':''}</div>
+  <p class="muted" style="margin:4px 0 0">Take a photo of the card, flat and in good light. If the holes are split across two sides, pick both photos.</p>
+  <div style="display:flex;gap:6px;margin-top:10px"><input id="clq" placeholder="Course name and town" value="${cEsc(c.name)}" style="flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;color:inherit" aria-label="Course to look up"><button class="btn" id="clook" type="button">Look up online</button></div>${scanMsg}
+  <details ${c.name&&!scanOpen?'':'open'}><summary>Par and stroke index (par ${pt})</summary><p class="muted" style="margin:0 0 6px">Copy these from the course's scorecard. Strokes fall on stroke index 1 (the hardest hole) first.</p>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${c[k].map((v,i)=>`<label><span>${i+1}</span><input data-cc="${k}" data-h="${i}" type="number" inputmode="numeric" value="${cEsc(v)}" aria-label="${k==='par'?'Par':'Stroke index'} hole ${i+1}"></label>`).join('')}</div>`).join('')}</details>
   ${dup?'<p class="note">The stroke index has a repeat. Each number from 1 to 18 should appear once.</p>':''}
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="csave" type="button">Save course to this phone</button><span class="muted">Saved courses show up in every game on this phone.</span></div>`}
-document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#coursebox'))return;e.stopImmediatePropagation();if(!canWrite){renderCourse();return}ensureCourse();
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="csave" type="button">Save course</button><span class="muted">Saved courses show up for everyone, in every game.</span></div>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#coursebox'))return;if(t.id==='clq'){e.stopImmediatePropagation();return}e.stopImmediatePropagation();if(!canWrite){renderCourse();return}ensureCourse();
+  if(t.id==='cfile'){const fs=[...(t.files||[])];t.value='';if(!fs.length)return;try{document.activeElement.blur()}catch(x){}scanMsg='<p class="note">Reading the scorecard… this takes about 10 seconds.</p>';renderCourse();
+    scanCard(fs).then(sc=>{ensureCourse();scanPrev=JSON.parse(JSON.stringify(S.course));S.course={name:sc.name||S.course.name,par:mergeRow(S.course.par,sc.par),si:mergeRow(S.course.si,sc.si)};const w=scanWarn(S.course,sc);
+      scanMsg=`<div class="note"><b>Scanned${sc.name?': '+cEsc(sc.name):''}.</b> Check the numbers below against the card${w.length?':<br>'+w.map(cEsc).join('<br>'):'. Everything adds up.'}</div>`;scanOpen=true;cLS.set('golf-last-course',S.course);if(S.course.name){saveSharedCourse(Object.assign({},S.course,{tees:sc.tees}));scanMsg=scanMsg.replace('</div>','<br>Saved to the course list for everyone.</div>')}else scanMsg=scanMsg.replace('</div>','<br>Type the course name, then tap Save course to keep it.</div>');changed();render()})
+    .catch(err=>{scanMsg=`<p class="note">${cEsc(err.message||'Scan failed.')}</p>`;renderCourse()});return}
   if(t.id==='cpick'){if(t.value==='')return;S.course=JSON.parse(JSON.stringify(cList()[+t.value]))}
   else if(t.id==='cname')S.course.name=t.value.trim().slice(0,40);
   else if(t.dataset.cc){const v=Math.round(+t.value),k=t.dataset.cc;if(k==='par'&&v>=3&&v<=6||k==='si'&&v>=1&&v<=18)S.course[k][+t.dataset.h]=v}
   cLS.set('golf-last-course',S.course);try{t.blur()}catch(x){}changed();render()},true);
+document.addEventListener('click',e=>{const lb=e.target.closest&&e.target.closest('#clook');if(!lb)return;e.stopImmediatePropagation();if(!canWrite)return;const q=(document.getElementById('clq').value||'').trim();if(q.length<3){alert('Type the course name (and town) first.');return}
+  try{document.activeElement.blur()}catch(x){}scanMsg='<p class="note">Searching the web for the scorecard… this can take up to a minute.</p>';renderCourse();
+  lookupCourse(q).then(sc=>{ensureCourse();if(sc.par.every(v=>v==null)){scanMsg=`<p class="note">Couldn't find the hole-by-hole card for that course online. ${cEsc(sc.notes)} Try adding the town, or scan the card.</p>`;renderCourse();return}
+    scanPrev=JSON.parse(JSON.stringify(S.course));S.course={name:sc.name||S.course.name,par:mergeRow(S.course.par,sc.par),si:mergeRow(S.course.si,sc.si)};const w=scanWarn(S.course,sc);
+    scanMsg=`<div class="note"><b>Found${sc.name?': '+cEsc(sc.name):''}.</b> Check the numbers below against the card${w.length?':<br>'+w.map(cEsc).join('<br>'):'. Everything adds up.'}${srcLine(sc)}</div>`;scanOpen=true;cLS.set('golf-last-course',S.course);
+    if(S.course.name){saveSharedCourse(Object.assign({},S.course,{tees:sc.tees}));scanMsg=scanMsg.replace(/<\/div>$/,'<br>Saved to the course list for everyone.</div>')}changed();render()})
+  .catch(err=>{scanMsg=`<p class="note">${cEsc(err.message||'Lookup failed.')}</p>`;renderCourse()})},true);
+document.addEventListener('click',e=>{const u=e.target.closest&&e.target.closest('#cundo');if(!u)return;e.stopImmediatePropagation();if(!canWrite||!scanPrev)return;S.course=scanPrev;scanPrev=null;scanMsg='';scanOpen=false;cLS.set('golf-last-course',S.course);changed();render()},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#csave');if(!b)return;e.stopImmediatePropagation();ensureCourse();if(!S.course.name){alert('Give the course a name first.');return}
-  const l=(cLS.get('golf-courses')||[]).filter(c=>c&&c.name!==S.course.name);l.push(JSON.parse(JSON.stringify(S.course)));cLS.set('golf-courses',l);b.textContent='Saved';setTimeout(()=>{b.textContent='Save course to this phone'},1500)},true);
+  b.textContent='Saving…';saveSharedCourse(S.course).then(ok=>{b.textContent=ok?'Saved for everyone':'Saved on this phone';setTimeout(()=>{b.textContent='Save course'},1800)})},true);
+loadSharedCourses(()=>{try{renderCourse()}catch(e){}});
 
 window.__DEF=JSON.parse(JSON.stringify(DEF));
 render();
