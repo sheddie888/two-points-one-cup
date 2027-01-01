@@ -6,6 +6,8 @@
 <title>Two Points One Cup</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="2 Pts 1 Cup">
+<link rel="icon" href="logo-2p1c.svg"><link rel="apple-touch-icon" href="logo-2p1c.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -91,12 +93,13 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .rules li{margin:4px 0}
 @media(max-width:560px){.grid2{grid-template-columns:1fr}}
 </style>
+<style>.cg18{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.cg18 label{display:grid;text-align:center;font-size:12px;color:var(--mute)}.cg18 input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px;width:100%;padding:0;color:inherit}@media(max-width:560px){.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div style="display:flex;align-items:center;gap:14px"><img src="club.png" id="crest0" onerror="this.style.display='none'" alt="North Shore Country Club" width="72" height="72" style="flex:none;width:clamp(52px,12vw,76px);height:auto;border-radius:50%;background:#fff"><div>
+  <div style="display:flex;align-items:center;gap:14px"><img src="logo-2p1c.svg" alt="" width="72" height="72" style="flex:none;width:clamp(52px,12vw,76px);height:auto"><div>
   <h1 class="cond">Two Points One Cup</h1>
-  <div class="sub">North Shore Country Club, Glen Head · 2v2, partners rotate every six</div></div></div>
+  <div class="sub">2v2, partners rotate every six<span id="csub"></span></div></div></div>
   <div class="stand" id="stand"></div>
   <div class="live" id="live"></div>
 </div></header>
@@ -105,7 +108,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 </div></nav>
 <div class="wrap"><div id="rbar" class="note" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"></div><p class="note" id="note">Connecting…</p></div>
 <div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
-  <div style="display:flex;align-items:center;gap:12px"><img src="club.png" onerror="this.style.display='none'" alt="" width="56" height="56" style="border-radius:50%;background:#fff"><h1 class="cond" style="margin:0;font-size:32px">Two Points One Cup</h1></div>
+  <div style="display:flex;align-items:center;gap:12px"><img src="logo-2p1c.svg" alt="" width="56" height="56"><h1 class="cond" style="margin:0;font-size:32px">Two Points One Cup</h1></div>
   <h2 class="cond" style="margin-top:20px">Join a round</h2>
   <div class="fld"><label for="gcode">Round code</label><input id="gcode" autocapitalize="characters" maxlength="6" placeholder="e.g. K7PQ"></div>
   <button class="btn" id="gjoin" style="margin-top:10px;width:100%">Join round</button>
@@ -140,6 +143,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 </section>
 <section id="v-setup" hidden>
   <h2 class="cond">Setup</h2>
+<h3 class="cond">Course</h3><div id="coursebox"></div>
   <h3 class="cond">Players and strokes (off the low man, from GHIN)</h3>
   <p class="muted" style="margin:0 0 8px">Low man at 0. Leave the stroke-play column blank to use the same strokes as match play.</p>
   <div id="players" style="display:grid;gap:8px"></div>
@@ -183,7 +187,7 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 
 /* Firestore can't hold arrays inside arrays (the score grid), so the round is stored as one JSON text field.
    Saves send only what this phone changed, applied onto the latest copy in a transaction, so two scorers can't wipe each other. */
-let base=null,lastCb=null;const wrap=st=>({exists:!!(st&&Array.isArray(st.players)),data:()=>st});
+let base=null,server=null,lastCb=null;const wrap=st=>({exists:!!(st&&Array.isArray(st.players)),data:()=>st});
 const isObj=v=>v&&typeof v==='object';
 function diff(a,b,path=[],out=[]){
   if(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length){b.forEach((v,i)=>diff(a[i],v,path.concat(i),out));return out}
@@ -223,12 +227,14 @@ async function boot(){
     if(n==='user')return{can:async()=>unlocked};
     if(n!=='db')return null;
     return{doc:()=>({
+      /* base = the copy this phone's screen was built from; server = the newest copy seen. A save sends only base→screen changes. */
       set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}
-        const mine=JSON.parse(JSON.stringify(data));const changes=diff(base,mine);
+        const mine=JSON.parse(JSON.stringify(data));const changes=diff(base||window.__DEF||{},mine);let next=null;
         await runTransaction(fs,async tx=>{const cur=await tx.get(ref);let st=null;try{const cd=cur.exists()?cur.data():{};st=cd.state?JSON.parse(cd.state):(Array.isArray(cd.players)?cd:null)}catch(e){}
-          const next=st&&base?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})});setTimeout(()=>{if(lastCb&&base)lastCb(wrap(base))},400)},
+          next=st?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})});
+        base=mine;if(next)server=next;setTimeout(()=>{if(lastCb&&server&&!window.__pend){base=server;lastCb(wrap(server))}},400)},
       onSnapshot:(cb,err)=>{lastCb=cb;return onSnapshot(ref,s=>{let st=null;try{const d=s.data()||{};st=d.state?JSON.parse(d.state):(Array.isArray(d.players)?d:null)}catch(e){}
-        base=st;window.__loaded=true;cb(wrap(st))},err)}})}
+        server=st;if(!window.__pend)base=st;window.__loaded=true;cb(wrap(st))},err)}})}
   }};
   window.__fbResolve();
 }
@@ -239,9 +245,9 @@ boot();
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const E=()=>Array(18).fill(null);
-const DEF={players:[{name:'Ed',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0},{name:'Player 4',strokes:0}],
+const DEF={players:[{name:'Player 1',strokes:0},{name:'Player 2',strokes:0},{name:'Player 3',strokes:0},{name:'Player 4',strokes:0}],
   pctMatch:100,pctStroke:100,bird:false,ratePoint:1,rateAW:5,third:false,carry:'one',aw:false,awF:true,awB:true,awT:true,start:1,teams:[1,2,3],
-  course:{par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]},scores:[E(),E(),E(),E()]};
+  scores:[E(),E(),E(),E()]};
 let first0=false,S=JSON.parse(JSON.stringify(DEF)),hole=1,db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,tab='play';
 try{hole=+localStorage.getItem('h2p1c')||1}catch(e){}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -327,7 +333,7 @@ function all(){const e=engine(),w=S.aw?aw():{money:[0,0,0,0],rows:[],segs:[]},rp
   const sixes=[0,1,2].map(k=>{const[A,B]=teamsFor(k);let a=0,b=0,n=0;segHoles(k).forEach(h=>{const r=e.res[h];if(r&&r.hp){a+=r.hp[A[0]];b+=r.hp[B[0]];n++}});return{k,A,B,a,b,n}});
   const mm=[0,0,0,0];sixes.forEach(x=>{const d=(x.a-x.b)*rp;x.A.forEach(i=>mm[i]+=d);x.B.forEach(i=>mm[i]-=d)}),tot=mm.map((v,i)=>v+w.money[i]);return{e,w,mm,tot,sixes}}
 /* render */
-function render(){
+function render(){renderCourse();
   const {e,w,mm,tot,sixes}=all();
   $('#stand').innerHTML=[0,1,2,3].map(i=>`<div class="pc"><div class="n cond">${nm(i)}</div><div class="pts cond">${e.pts[i]}</div><div class="usd cond" style="color:${tot[i]>0.004?'var(--up)':tot[i]<-0.004?'var(--dn)':'inherit'}">${fmt(tot[i])}</div><div class="meta">${S.aw?`points ${fmt(mm[i])} · AW ${fmt(w.money[i])}`:'points'}</div></div>`).join('');
   const thru=order().filter(h=>e.res[h]&&e.res[h].hp).length,nxt=e.stop||null,k=nxt?segOf(nxt):2;
@@ -419,7 +425,7 @@ function renderRules(){
   $('#rules').innerHTML=`<h3 class="cond">The game</h3>`+li([
     'Four players, two teams of two. Partners rotate every six holes, so by the end everyone has partnered everyone once.',
     `Teams this round: ${[0,1,2].map(k=>`holes ${segLabel(k)}: ${pairName(k)}`).join('; ')}.`,
-    'Enter gross scores. Strokes come from GHIN, off the low man (the low man is 0), and fall on the hardest holes first by the North Shore card\'s handicap order.',
+    'Enter gross scores. Strokes come from GHIN, off the low man (the low man is 0), and fall on the hardest holes first by the course card\'s stroke index.',
     `Match play strokes: ${[0,1,2,3].map(i=>`${nm(i)} ${am[i]}`).join(', ')}.`])+
   `<h3 class="cond">Points every hole</h3>`+li([
     '<b>Point 1, team net:</b> add each team\'s two net scores. The lower total wins, and each player on that team gets the point.',
@@ -452,9 +458,9 @@ async function save(){
   if(busy){again=true;return}busy=true;$('#saved').textContent='Saving…';
   try{await db.doc('rounds/current').set(clone(S));$('#saved').textContent='Saved'}
   catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to change scores.';render()}else $('#saved').textContent='Not saved yet; it will try again on your next change.'}
-  busy=false;if(again){again=false;save()}else pend=false;
+  busy=false;if(again){again=false;save()}else{pend=false;window.__pend=false}
 }
-function changed(){if(!window.__loaded)return;pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+function changed(){if(!window.__loaded)return;pend=true;window.__pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
 document.addEventListener('click',e=>{
   const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'','#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
   const b=e.target.closest('button');if(!b)return;
@@ -466,7 +472,7 @@ document.addEventListener('click',e=>{
     v=v==null?par:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
   else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
   else if(b.id==='no'){$('#confirm').style.display='none';return}
-  else if(b.id==='yes'){S=clone(DEF);hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
+  else if(b.id==='yes'){S=Object.assign(clone(DEF),{course:S.course});hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
   else return;
   try{localStorage.setItem('h2p1c',hole)}catch(x){}render();
 });
@@ -490,6 +496,29 @@ document.addEventListener('change',e=>{
 });
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h)){tab=h;render()}});
 let hashed=false;{const h=location.hash.slice(1);if(['play','card','money','setup','rules'].includes(h)){tab=h;hashed=true}else tab='setup'}
+/* course card: any course, saved on this phone and shared by every game */
+const GEN_C={name:'',par:[4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5],si:[7,11,15,1,5,13,17,9,3,8,12,16,2,6,14,18,10,4]};
+const NSCC_C={name:'North Shore CC (Glen Head)',par:[4,4,4,5,3,4,4,4,3,3,4,4,4,4,4,5,3,5],si:[9,13,1,5,15,3,11,7,17,16,2,8,14,6,10,12,18,4]};
+const cLS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const cEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cList=()=>{const l=(cLS.get('golf-courses')||[]).filter(c=>c&&c.name&&Array.isArray(c.par));return l.some(c=>c.name===NSCC_C.name)?l:[...l,NSCC_C]};
+function ensureCourse(){if(!S.course||!Array.isArray(S.course.par)||S.course.par.length!==18||!Array.isArray(S.course.si)){const l=cLS.get('golf-last-course');S.course=JSON.parse(JSON.stringify(l&&Array.isArray(l.par)?l:GEN_C))}if(S.course.name==null)S.course.name=''}
+function renderCourse(){ensureCourse();const c=S.course,sub=document.getElementById('csub');if(sub)sub.textContent=c.name?' · '+c.name:'';
+  const el=document.getElementById('coursebox');if(!el||el.contains(document.activeElement))return;
+  const pt=c.par.reduce((a,b)=>a+(+b||0),0),dup=new Set(c.si.map(Number)).size!==18;
+  el.innerHTML=`<div class="grid2"><div class="fld"><label for="cpick">Pick a saved course</label><select id="cpick"><option value="">${c.name?'Playing: '+cEsc(c.name):'Choose…'}</option>${cList().map((x,i)=>`<option value="${i}">${cEsc(x.name)}</option>`).join('')}</select></div><div class="fld"><label for="cname">Course name</label><input id="cname" maxlength="40" value="${cEsc(c.name)}" placeholder="e.g. Bethpage Black"></div></div>
+  <details ${c.name?'':'open'}><summary>Par and stroke index (par ${pt})</summary><p class="muted" style="margin:0 0 6px">Copy these from the course's scorecard. Strokes fall on stroke index 1 (the hardest hole) first.</p>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${c[k].map((v,i)=>`<label><span>${i+1}</span><input data-cc="${k}" data-h="${i}" type="number" inputmode="numeric" value="${cEsc(v)}" aria-label="${k==='par'?'Par':'Stroke index'} hole ${i+1}"></label>`).join('')}</div>`).join('')}</details>
+  ${dup?'<p class="note">The stroke index has a repeat. Each number from 1 to 18 should appear once.</p>':''}
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="csave" type="button">Save course to this phone</button><span class="muted">Saved courses show up in every game on this phone.</span></div>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#coursebox'))return;e.stopImmediatePropagation();if(!canWrite){renderCourse();return}ensureCourse();
+  if(t.id==='cpick'){if(t.value==='')return;S.course=JSON.parse(JSON.stringify(cList()[+t.value]))}
+  else if(t.id==='cname')S.course.name=t.value.trim().slice(0,40);
+  else if(t.dataset.cc){const v=Math.round(+t.value),k=t.dataset.cc;if(k==='par'&&v>=3&&v<=6||k==='si'&&v>=1&&v<=18)S.course[k][+t.dataset.h]=v}
+  cLS.set('golf-last-course',S.course);try{t.blur()}catch(x){}changed();render()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#csave');if(!b)return;e.stopImmediatePropagation();ensureCourse();if(!S.course.name){alert('Give the course a name first.');return}
+  const l=(cLS.get('golf-courses')||[]).filter(c=>c&&c.name!==S.course.name);l.push(JSON.parse(JSON.stringify(S.course)));cLS.set('golf-courses',l);b.textContent='Saved';setTimeout(()=>{b.textContent='Save course to this phone'},1500)},true);
+
+window.__DEF=JSON.parse(JSON.stringify(DEF));
 render();
 const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. You can still enter scores here; they\'ll save once connected.'},10000);
 (async()=>{

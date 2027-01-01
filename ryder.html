@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golf Trip Cup</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trip Cup">
+<link rel="icon" href="logo-cup.svg"><link rel="apple-touch-icon" href="logo-cup.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: four friends settling a 2v2 bet between holes
+   IDEA the clubhouse scorer's pad: partners change every six, points tallied, money settled at the bar
+   PICTURE the live bar: four players' points and dollars, current teams and carryover underneath
+   COLOUR white ground, fairway-green ink; team colours for the current six (blue vs orange); green/red money
+   TYPE Barlow Condensed for numbers and names + Inter for text
+   LAYOUT live standings on top, tabs below: Play, Card, Money, Setup, Rules; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1712);--ink:light-dark(#10261d,#e6f0ea);--mute:light-dark(#566a60,#9fb3a9);--line:light-dark(#dde5e0,#22362c);--panel:light-dark(#f2f6f3,#13241b);--ta:light-dark(#1f6feb,#5b9dff);--tb:light-dark(#d9480f,#ff8a4c);--up:light-dark(#0f7a3d,#4fd08a);--dn:light-dark(#c92a2a,#ff6b6b)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ta);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--ink);color:var(--bg);padding:16px 0 16px}
+.top h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.top .sub{font-size:14px;opacity:.75}
+.stand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.pc{background:color-mix(in srgb,var(--bg) 10%,transparent);border-radius:12px;padding:8px 10px}
+.pc .n{font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .pts{font-size:clamp(30px,8vw,46px);line-height:1}
+.pc .usd{font-size:20px}
+.pc .meta{font-size:12px;opacity:.75}
+.live{margin-top:10px;font-size:14px;display:grid;gap:2px}
+@media(max-width:520px){.stand{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs a{flex:1;text-align:center;padding:12px 8px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a.on{color:var(--ink);border-bottom-color:var(--ink)}
+section{padding:16px 0 30px}
+h2{font-size:24px;line-height:1.1;margin:0 0 10px}
+h3{font-size:19px;margin:18px 0 6px}
+.note{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--panel);font-size:14px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+.muted{color:var(--mute);font-size:13px}
+/* play */
+.holehd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border-radius:12px;padding:10px}
+.holehd .num{font-size:40px;line-height:1}
+.holehd .meta{text-align:center;font-size:14px;color:var(--mute)}
+.nav2{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px}
+.strip{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;margin:10px 0}
+.strip button{border:0;height:32px;border-radius:4px;background:var(--panel);font-size:12px;font-weight:600;padding:0}
+.strip button.done{background:color-mix(in srgb,var(--ink) 18%,var(--panel))}
+.strip button.cur{background:var(--ink);color:var(--bg)}
+.tm{margin-top:8px;border-left:4px solid var(--c);padding-left:10px}
+.tm .lbl{font-size:13px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 52px 56px 52px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pl .who{font-size:23px;line-height:1.05}
+.pl .who small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.pl .sc{font-size:34px;text-align:center}
+.pl button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:600}
+.res{margin-top:12px;background:var(--panel);border-radius:12px;padding:10px 12px;font-size:15px;display:grid;gap:4px}
+.saved{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.h{font-weight:700}
+tr.sum td{background:var(--panel);font-weight:700}
+tr.seg td{background:var(--panel);font-size:13px;text-align:left;color:var(--mute);font-weight:600}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;vertical-align:super;margin-left:1px;opacity:.7}
+.card .ps,#card .ps{border-left:2px solid var(--line)}.pos{color:var(--up);font-weight:700}.neg{color:var(--dn);font-weight:700}
+/* setup */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fld input,.fld select{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.tg input[type=checkbox]{width:24px;height:24px}
+.chk{display:flex;gap:16px;flex-wrap:wrap;padding:6px 0}
+.chk label{display:flex;gap:6px;align-items:center;min-height:44px}
+.chk input{width:22px;height:22px}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.cg input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules li{margin:4px 0}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+</style>
+<style>.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.bet{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}</style>
+
+<style>
+.cup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.tb{border-radius:12px;padding:10px 12px;background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.tb .n{font-size:20px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb .pts{font-size:clamp(44px,12vw,64px);line-height:1}
+.tb .meta{font-size:12px;opacity:.9}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg button:disabled{opacity:.4}
+.bet{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.mrow .sb{text-align:right}.mrow .mst{text-align:center;line-height:1.15}.mrow .mst b{display:block;font-size:22px}.mrow .mst span{font-size:12px}
+.gbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.gbox>summary{min-height:44px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 84px 110px 44px;gap:6px}
+.prow2{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:6px;align-items:center;padding:3px 0}
+.prow3{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:6px}
+.prow input,.prow select,.prow2 select,.prow3 select,.slots select,.mline select,input.sm,#v-setup .fld select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:16px;width:100%}
+.btn.x{padding:0;width:44px;font-size:22px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.mline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:6px}
+.mline .side{display:grid;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:0 10px;min-height:44px}.chips input{width:20px;height:20px}
+.cg18{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.cg18 label{display:grid;text-align:center;font-size:12px;color:var(--mute)}.cg18 input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px;width:100%;padding:0}
+fieldset:disabled input,fieldset:disabled select,fieldset:disabled button{opacity:.6}
+ul{padding-left:20px}
+@media(max-width:560px){.prow{grid-template-columns:minmax(0,1fr) 62px 104px 44px}.prow select{padding:0 4px}.prow3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.prow3>span{grid-column:1/-1}.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div style="display:flex;align-items:center;gap:14px"><img src="logo-cup.svg" onerror="this.style.display='none'" alt="" width="72" height="72" style="flex:none;width:clamp(52px,12vw,76px);height:auto"><div>
+  <h1 class="cond" id="tname">Golf Trip Cup</h1><div class="sub" id="tsub"></div></div></div>
+  <div class="cup" id="cup"></div>
+  <div class="live" id="live"></div>
+</div></header>
+<nav class="tabs" aria-label="Sections"><div class="wrap">
+  <a href="#board" data-t="board">Board</a><a href="#play" data-t="play">Play</a><a href="#cards" data-t="cards">Cards</a><a href="#money" data-t="money">Money</a><a href="#setup" data-t="setup">Setup</a><a href="#rules" data-t="rules">Rules</a>
+</div></nav>
+<div class="wrap"><div id="rbar" class="note" style="display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"></div><p class="note" id="note">Connecting…</p></div>
+<div id="gate" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto"><div class="wrap" style="padding-top:24px;padding-bottom:24px;max-width:520px">
+  <div style="display:flex;align-items:center;gap:12px"><img src="logo-cup.svg" onerror="this.style.display='none'" alt="" width="56" height="56"><h1 class="cond" style="margin:0;font-size:32px">Golf Trip Cup</h1></div>
+  <p class="muted">Ryder Cup-style team match play for a golf trip: teams, groups, live match scores, skins, MVP and the money.</p>
+  <h2 class="cond" style="margin-top:20px">Join a trip</h2>
+  <div class="fld"><label for="gcode">Trip code</label><input id="gcode" autocapitalize="characters" maxlength="6" placeholder="e.g. K7PQ"></div>
+  <button class="btn" id="gjoin" style="margin-top:10px;width:100%">Join trip</button>
+  <h2 class="cond" style="margin-top:28px">Or start a new one</h2>
+  <div class="fld"><label for="gpin">Scorer PIN (optional, 4 digits)</label><input id="gpin" inputmode="numeric" maxlength="4" placeholder="Leave blank so anyone can enter scores"></div>
+  <button class="btn" id="gnew" style="margin-top:10px;width:100%;background:var(--ink);color:var(--bg)">Start new trip</button>
+  <p class="muted" id="gmsg" style="margin-top:12px"></p>
+</div></div>
+<main class="wrap">
+<section id="v-board"><h2 class="cond">Board</h2><div id="board"></div></section>
+<section id="v-play" hidden><div id="playv"></div><div class="saved" id="saved"></div></section>
+<section id="v-cards" hidden><h2 class="cond">Cards</h2><div id="cardv"></div></section>
+<section id="v-money" hidden><h2 class="cond">Money</h2><div id="moneyv"></div></section>
+<section id="v-setup" hidden><h2 class="cond">Setup</h2><div id="setupv"></div></section>
+<section id="v-rules" hidden><h2 class="cond">Rules</h2><div class="rules" id="rulesv"></div></section>
+</main>
+<script src="config.js"></script>
+<script>
+window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,getDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $=s=>document.querySelector(s);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* Firestore can't hold arrays inside arrays (the score grid), so the round is stored as one JSON text field.
+   Saves send only what this phone changed, applied onto the latest copy in a transaction, so two scorers can't wipe each other. */
+let base=null,server=null,lastCb=null;const wrap=st=>({exists:!!(st&&Array.isArray(st.players)),data:()=>st});
+const isObj=v=>v&&typeof v==='object';
+function diff(a,b,path=[],out=[]){
+  if(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length){b.forEach((v,i)=>diff(a[i],v,path.concat(i),out));return out}
+  if(isObj(a)&&isObj(b)&&!Array.isArray(a)&&!Array.isArray(b)){new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>diff(a[k],b[k],path.concat(k),out));return out}
+  if(JSON.stringify(a)!==JSON.stringify(b))out.push([path,b===undefined?null:b]);return out}
+function applyDiff(t,changes){const r=JSON.parse(JSON.stringify(t));for(const [p,v] of changes){if(!p.length)return JSON.parse(JSON.stringify(v));let o=r;for(let i=0;i<p.length-1;i++){if(!isObj(o[p[i]]))o[p[i]]=typeof p[i+1]==='number'?[]:{};o=o[p[i]]}o[p[p.length-1]]=v}return r}
+let fs=null;
+try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+const url=new URL(location.href);
+let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
+async function boot(){
+  if(!fs){window.__fbResolve();return}
+  if(!code&&ls.get('cup-last')&&!url.searchParams.has('pick')){go(ls.get('cup-last'));return}
+  if(!code){
+    $('#gate').hidden=false;const last=ls.get('cup-last');if(last)$('#gcode').value=last;
+    $('#gjoin').onclick=async()=>{const c=$('#gcode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('#gmsg').textContent='Enter the 4-character code.';return}
+      const d=await getDoc(doc(fs,'trips',c)).catch(()=>null);if(!d||!d.exists()){$('#gmsg').textContent='No round with that code. Check it, or start a new one.';return}go(c)};
+    $('#gnew').onclick=async()=>{const pin=$('#gpin').value.trim();if(pin&&!/^\d{4}$/.test(pin)){$('#gmsg').textContent='The PIN must be 4 digits, or leave it blank.';return}
+      const c=mkCode();const data={created:Date.now()};if(pin){data.pin=await sha(c+':'+pin);ls.set('cup-pin-'+c,data.pin)}
+      await setDoc(doc(fs,'trips',c),data).catch(e=>{$('#gmsg').textContent='Couldn\'t create the round: '+e.message});go(c)};
+    return}
+  ls.set('cup-last',code);
+  const ref=doc(fs,'trips',code);
+  let pinHash=null,unlocked=false;
+  const first=await getDoc(ref).catch(()=>null);
+  if(first&&first.exists()){pinHash=first.data().pin||null}
+  unlocked=!pinHash||ls.get('cup-pin-'+code)===pinHash;
+  const bar=$('#rbar');bar.style.display='flex';
+  const share=url.origin+url.pathname+'?r='+code;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Trip ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other trip</button></span>`;
+    $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:document.title,text:'Trip '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
+    $('#oth').onclick=()=>{url.searchParams.delete('r');url.searchParams.set('pick','1');location.href=url.toString()};
+    const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('cup-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
+  drawBar();
+  window.claude={use:async n=>{
+    if(n==='user')return{can:async()=>unlocked};
+    if(n!=='db')return null;
+    return{doc:()=>({
+      /* base = the copy this phone's screen was built from; server = the newest copy seen. A save sends only base→screen changes. */
+      set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}
+        const mine=JSON.parse(JSON.stringify(data));const changes=diff(base||window.__DEF||{},mine);let next=null;
+        await runTransaction(fs,async tx=>{const cur=await tx.get(ref);let st=null;try{const cd=cur.exists()?cur.data():{};st=cd.state?JSON.parse(cd.state):(Array.isArray(cd.players)?cd:null)}catch(e){}
+          next=st?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})});
+        base=mine;if(next)server=next;setTimeout(()=>{if(lastCb&&server&&!window.__pend){base=server;lastCb(wrap(server))}},400)},
+      onSnapshot:(cb,err)=>{lastCb=cb;return onSnapshot(ref,s=>{let st=null;try{const d=s.data()||{};st=d.state?JSON.parse(d.state):(Array.isArray(d.players)?d:null)}catch(e){}
+        server=st;if(!window.__pend)base=st;window.__loaded=true;cb(wrap(st))},err)}})}
+  }};
+  window.__cloneTrip=async st=>{const c=mkCode();await setDoc(doc(fs,'trips',c),{created:Date.now(),state:JSON.stringify(st)});go(c)};
+  window.__fbResolve();
+}
+boot();
+</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E=()=>Array(18).fill(null);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Math.random().toString(36).slice(2,8);
+const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+const half=v=>{const f=Math.floor(v+1e-9);return (v-f>0.25?(f?f:'')+'½':String(f))};
+const CODE=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const DPAR=[4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5],DSI=[7,11,15,1,5,13,17,9,3,8,12,16,2,6,14,18,10,4];
+const FMT={singles:{l:'Singles match play',team:false,allow:100},fourball:{l:'Four-ball (best ball)',team:false,allow:90},foursomes:{l:'Foursomes (alternate shot)',team:true,allow:50},scramble:{l:'Scramble',team:true,allow:35}};
+const TCOL=['#1f4e9c','#c2410c'];
+const O18=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18],O10=[10,11,12,13,14,15,16,17,18,1,2,3,4,5,6,7,8,9];
+const mkRound=n=>({id:uid(),name:'Round '+n,course:{name:'',tee:'',rating:72,slope:113,par:DPAR.slice(),si:DSI.slice()},format:'singles',mode:'one',pts:1,allow:100,allow2:15,start:1,playing:null,skins:true,skinsNet:true,skinsCarry:false,skinsAllow:100,sk:{},hc:{},groups:[]});
+const DEF={name:'Golf Trip Cup',sub:'',teams:[{name:'Team A',color:TCOL[0]},{name:'Team B',color:TCOL[1]}],players:[],rounds:[],apart:[],together:[],money:{cup:0,skins:0,mvp:0,shares:'100'},scores:{},org:null,locked:false};
+const TABS=['board','play','cards','money','setup','rules'];
+let S=clone(DEF),tab='setup',pr=0,pg=0,hole=1,cr=0,cgi=0;
+let db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,first0=false,orgOK=true;const openR={};
+try{const v=JSON.parse(lsg('cup-view-'+CODE)||'{}');pr=v.pr||0;pg=v.pg||0;hole=v.hole||1}catch(e){}
+const keepView=()=>lss('cup-view-'+CODE,JSON.stringify({pr,pg,hole}));
+
+/* ---------- lookups ---------- */
+const P=id=>S.players.find(p=>p.id===id);
+const nm=id=>{const p=P(id);return p?esc(p.name||'Player'):'—'};
+const tm=id=>{const p=P(id);return p?(+p.team||0):0};
+const col=t=>esc((S.teams[t]&&S.teams[t].color)||TCOL[t]);
+const tn=t=>esc((S.teams[t]&&S.teams[t].name)||('Team '+'AB'[t]));
+const nmc=id=>`<span style="color:${col(tm(id))};font-weight:700">${nm(id)}</span>`;
+const sideNm=ids=>ids.filter(Boolean).map(nmc).join(' &amp; ')||'—';
+const parTot=r=>r.course.par.reduce((a,b)=>a+(+b||0),0);
+const CH=(r,id)=>{const o=r.hc&&r.hc[id];if(o!=null&&o!=='')return Math.round(+o);const p=P(id);if(!p||p.idx==null||p.idx==='')return 0;const pt=parTot(r);return Math.round((+p.idx)*((+r.course.slope)||113)/113+(((+r.course.rating)||pt)-pt))};
+const onHole=(k,h,r)=>{if(!k||k<0)return 0;const si=+r.course.si[h-1]||h;return Math.floor(k/18)+(si<=k%18?1:0)};
+const ord=r=>+r.start===10?O10:O18;
+const g=(k,h)=>{const a=S.scores[k];return a?a[h-1]:null};
+const tkey=(r,m,s)=>r.id+'|'+m.id+'|'+s,ikey=(r,id)=>r.id+'|'+id;
+const mtype=(r,m)=>m.a.length===1&&m.b.length===1?'singles':(r.format==='singles'?'fourball':r.format);
+const isTeamT=t=>t==='foursomes'||t==='scramble';
+const rIds=r=>[...new Set(r.groups.flatMap(x=>x.p).filter(id=>id&&P(id)))];
+const playing=r=>r.playing?r.playing.filter(id=>P(id)):S.players.map(p=>p.id);
+const sideT=m=>tm(m.a.find(Boolean));
+const ok=m=>m.a.length&&m.b.length&&!m.a.some(x=>!x||!P(x))&&!m.b.some(x=>!x||!P(x));
+const canScore=()=>canWrite&&!S.locked;
+
+/* ---------- match engine ---------- */
+function mst(r,m){const t=mtype(r,m);
+  if(isTeamT(t)){const th=ids=>{const c=ids.map(id=>CH(r,id)).sort((x,y)=>x-y);return t==='foursomes'?Math.round((c[0]+(c[1]||0))*(+r.allow||0)/100):Math.round(c[0]*(+r.allow||0)/100+(c.length>1?c[1]*(+r.allow2||0)/100:0))};
+    const a=th(m.a),b=th(m.b),lo=Math.min(a,b);return{t,ta:a-lo,tb:b-lo}}
+  const al=(t==='singles'&&r.format!=='singles'?100:(+r.allow||0))/100,ph=id=>Math.round(CH(r,id)*al),lo=Math.min(...[...m.a,...m.b].map(ph));
+  return{t,a:m.a.map(id=>ph(id)-lo),b:m.b.map(id=>ph(id)-lo)}}
+function hnet(r,m,h,st){
+  if(isTeamT(st.t)){const x=g(tkey(r,m,0),h),y=g(tkey(r,m,1),h);if(x==null||y==null)return null;return[x-onHole(st.ta,h,r),y-onHole(st.tb,h,r)]}
+  const side=(ids,ks)=>{let b=Infinity;for(let i=0;i<ids.length;i++){const v=g(ikey(r,ids[i]),h);if(v==null)return null;b=Math.min(b,v-onHole(ks[i],h,r))}return b};
+  const x=side(m.a,st.a),y=side(m.b,st.b);return x==null||y==null?null:[x,y]}
+function mres(r,m){const hs={};if(!ok(m))return{bad:true,up:0,thru:0,fin:false,pa:0,pb:0,hs};
+  const st=mst(r,m),O=ord(r),pts=+r.pts||0;let up=0,thru=0,closed=false;
+  for(let k=0;k<18&&!closed;k++){const h=O[k],n=hnet(r,m,h,st);if(!n)break;up+=n[0]<n[1]?1:n[0]>n[1]?-1:0;thru=k+1;hs[h]={up,na:n[0],nb:n[1]};if(Math.abs(up)>18-thru)closed=true}
+  const fin=closed||thru===18;let pa=0,pb=0;if(thru){if(up>0)pa=pts;else if(up<0)pb=pts;else pa=pb=pts/2}
+  return{up,thru,fin,pa,pb,hs,st}}
+const shortRes=x=>{if(x.bad)return'Set up';if(!x.thru)return'—';const a=Math.abs(x.up),left=18-x.thru;if(x.fin)return !x.up?'Halved':left?`${a}&amp;${left}`:`${a} UP`;return !x.up?'AS':`${a} UP`};
+const subRes=x=>x.bad?'matchup incomplete':x.fin?'final':x.thru?(Math.abs(x.up)&&Math.abs(x.up)===18-x.thru?'dormie · ':'')+'thru '+x.thru:'not started';
+const leadT=(m,x)=>x.up>0?sideT(m):x.up<0?1-sideT(m):-1;
+function allM(){const out=[];S.rounds.forEach((r,ri)=>r.groups.forEach((gp,gi)=>gp.m.forEach(m=>out.push({r,ri,gi,m,x:mres(r,m)}))));return out}
+function cup(){let fa=0,fb=0,pa=0,pb=0,tot=0,dec=0;
+  allM().forEach(({r,m,x})=>{if(x.bad)return;const p=+r.pts||0;tot+=p;const sw=sideT(m)===1,xa=sw?x.pb:x.pa,xb=sw?x.pa:x.pb;if(x.fin){fa+=xa;fb+=xb;dec+=p}pa+=xa;pb+=xb});
+  return{fa,fb,pa,pb,tot,dec,need:tot/2+0.5}}
+function records(){const R={};S.players.forEach(p=>R[p.id]={id:p.id,w:0,l:0,h:0,pts:0,mar:0,played:0});
+  allM().forEach(({m,x})=>{if(x.bad||!x.thru)return;[[m.a,x.pa,x.up],[m.b,x.pb,-x.up]].forEach(([ids,p,u])=>ids.forEach(id=>{const q=R[id];if(!q)return;q.played++;q.pts+=p;q.mar+=u;if(x.fin){if(u>0)q.w++;else if(u<0)q.l++;else q.h++}}))});
+  return Object.values(R).sort((a,b)=>b.pts-a.pts||b.w-a.w||b.mar-a.mar)}
+function skins(r){if(!r.skins||FMT[r.format].team)return null;const ids=rIds(r);if(!ids.length)return null;const stt=id=>r.sk[id]||'in';
+  const el=ids.filter(id=>stt(id)==='in'),pay=ids.filter(id=>stt(id)!=='out'),k={};
+  if(r.skinsNet&&el.length){const ph=el.map(id=>Math.round(CH(r,id)*(+r.skinsAllow||0)/100)),lo=Math.min(...ph);el.forEach((id,i)=>k[id]=ph[i]-lo)}
+  const wins={},holes={};let carry=0,stop=false;
+  ord(r).forEach(h=>{if(stop)return;const v=el.map(id=>{const x=g(ikey(r,id),h);return x==null?null:x-onHole(k[id]||0,h,r)});
+    if(!el.length||v.some(x=>x==null)){if(r.skinsCarry)stop=true;return}
+    const b=Math.min(...v),who=el.filter((id,i)=>v[i]===b);
+    if(who.length===1){const n=1+(r.skinsCarry?carry:0);wins[who[0]]=(wins[who[0]]||0)+n;holes[h]={who:who[0],n,net:b};carry=0}else{holes[h]={tie:true};if(r.skinsCarry)carry++}});
+  const tot=Object.values(wins).reduce((a,b)=>a+b,0),pot=pay.length*(+S.money.skins||0);return{el,pay,k,wins,holes,tot,pot,per:tot?pot/tot:0,carry}}
+function money(){const N={};S.players.forEach(p=>N[p.id]={cup:0,sk:0,mvp:0});const c=cup(),cb=+S.money.cup||0;
+  if(cb&&S.players.length&&c.tot&&(c.pa||c.pb)){const lead=c.pa>c.pb?0:c.pb>c.pa?1:-1;if(lead>=0){const W=S.players.filter(p=>(+p.team||0)===lead),pot=S.players.length*cb;if(W.length)S.players.forEach(p=>N[p.id].cup=((+p.team||0)===lead?pot/W.length:0)-cb)}}
+  const sb=+S.money.skins||0;if(sb)S.rounds.forEach(r=>{const s=skins(r);if(!s||!s.tot)return;s.pay.forEach(id=>N[id]&&(N[id].sk-=sb));Object.entries(s.wins).forEach(([id,n])=>N[id]&&(N[id].sk+=n*s.per))});
+  const mb=+S.money.mvp||0;if(mb&&S.players.length){const rec=records();if(rec.some(q=>q.played)){const sh=String(S.money.shares||'100').split(/[^0-9.]+/).map(Number).filter(x=>x>0);const ts=sh.reduce((a,b)=>a+b,0)||1,pot=S.players.length*mb;
+    S.players.forEach(p=>N[p.id].mvp=-mb);let i=0;while(i<rec.length&&i<sh.length){let j=i;while(j+1<rec.length&&rec[j+1].pts===rec[i].pts&&rec[j+1].w===rec[i].w&&rec[j+1].mar===rec[i].mar)j++;let s=0;for(let q=i;q<=j;q++)s+=sh[q]||0;const each=pot*s/ts/(j-i+1);for(let q=i;q<=j;q++)N[rec[q].id].mvp+=each;i=j+1}}}
+  return N}
+function settleList(ids,net){const cr=[],dr=[];ids.forEach((id,i)=>{const x=Math.round(net[i]*100)/100;if(x>0)cr.push([id,x]);else if(x<0)dr.push([id,-x])});
+  cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let a=0,b=0;
+  while(a<dr.length&&b<cr.length){const m=Math.min(dr[a][1],cr[b][1]);out.push(`${nmc(dr[a][0])} pays ${nmc(cr[b][0])} ${fmt(m).replace('+','')}`);dr[a][1]-=m;cr[b][1]-=m;if(dr[a][1]<0.005)a++;if(cr[b][1]<0.005)b++}
+  return out}
+
+/* ---------- pairings ---------- */
+function hist(upto){const k=(x,y)=>x<y?x+'|'+y:y+'|'+x,gm={},op={},pa={},inc=(o,x,y)=>{if(x&&y&&x!==y){const q=k(x,y);o[q]=(o[q]||0)+1}};
+  S.rounds.slice(0,upto).forEach(r=>r.groups.forEach(gp=>{const p=gp.p.filter(Boolean);for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)inc(gm,p[i],p[j]);
+    gp.m.forEach(m=>{m.a.forEach(x=>m.b.forEach(y=>inc(op,x,y)));[m.a,m.b].forEach(s=>{for(let i=0;i<s.length;i++)for(let j=i+1;j<s.length;j++)inc(pa,s[i],s[j])})})}));
+  return{gm,op,pa,get:(o,x,y)=>o[k(x,y)]||0}}
+const perms=a=>a.length<2?[a.slice()]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
+function buildM(r,p,H){p=p.filter(id=>id&&P(id));const A=p.filter(id=>tm(id)===0),B=p.filter(id=>tm(id)===1);if(!A.length||!B.length)return[];
+  if(r.format!=='singles'&&A.length===2&&B.length===2)return[{id:uid(),a:A,b:B}];
+  if(r.format!=='singles'||r.mode==='both')return A.flatMap(x=>B.map(y=>({id:uid(),a:[x],b:[y]})));
+  if(A.length===B.length){let best=B,bc=Infinity;perms(B).forEach(pm=>{const c=A.reduce((s,x,i)=>s+H.get(H.op,x,pm[i]),0);if(c<bc){bc=c;best=pm}});return A.map((x,i)=>({id:uid(),a:[x],b:[best[i]]}))}
+  const L=A.length>B.length?A:B,Sm=L===A?B:A;return L.map((x,i)=>{const y=Sm[i%Sm.length];return L===A?{id:uid(),a:[x],b:[y]}:{id:uid(),a:[y],b:[x]}})}
+function suggest(ri){const r=S.rounds[ri],ids=playing(r),n=ids.length;if(n<2){r.groups=[];return}
+  const G=Math.ceil(n/4),base=Math.floor(n/G),ex=n%G,sizes=Array.from({length:G},(_,i)=>base+(i<ex?1:0));
+  const H=hist(ri),teamF=r.format!=='singles',inR=([x,y])=>ids.includes(x)&&ids.includes(y);
+  const ap=S.apart.filter(inR),tg=S.together.filter(inR);
+  const gcost=grp=>{let c=0;const c0=grp.filter(id=>tm(id)===0).length,c1=grp.length-c0;c+=20*Math.max(0,Math.abs(c0-c1)-grp.length%2);
+    for(let i=0;i<grp.length;i++)for(let j=i+1;j<grp.length;j++){const x=grp[i],y=grp[j];c+=3*H.get(H.gm,x,y);if(tm(x)===tm(y)){if(teamF)c+=4*H.get(H.pa,x,y)}else c+=2*H.get(H.op,x,y)}return c};
+  const cost=gs=>{let c=gs.reduce((a,x)=>a+gcost(x),0);const gi={};gs.forEach((x,i)=>x.forEach(id=>gi[id]=i));ap.forEach(([x,y])=>{if(gi[x]===gi[y])c+=1000});tg.forEach(([x,y])=>{if(gi[x]!==gi[y])c+=1000});return c};
+  let best=null,bc=Infinity;
+  for(let t=0;t<40;t++){const sh=ids.slice();for(let i=sh.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[sh[i],sh[j]]=[sh[j],sh[i]]}
+    const gs=[];let o=0;sizes.forEach(s=>{gs.push(sh.slice(o,o+s));o+=s});let c=cost(gs),imp=true;
+    while(imp){imp=false;for(let a=0;a<G;a++)for(let b=a+1;b<G;b++)for(let i=0;i<gs[a].length;i++)for(let j=0;j<gs[b].length;j++){const x=gs[a][i],y=gs[b][j];gs[a][i]=y;gs[b][j]=x;const c2=cost(gs);if(c2<c){c=c2;imp=true}else{gs[a][i]=x;gs[b][j]=y}}}
+    if(c<bc){bc=c;best=gs.map(x=>x.slice())}}
+  r.groups=best.map(p=>({id:uid(),p:p.sort((x,y)=>tm(x)-tm(y)),m:[]}));r.groups.forEach(gp=>gp.m=buildM(r,gp.p,H))}
+const rebuild=(ri,gi)=>{const r=S.rounds[ri],H=hist(ri);(gi==null?r.groups:[r.groups[gi]]).forEach(gp=>gp.m=buildM(r,gp.p,H))};
+function checks(ri){const r=S.rounds[ri],out=[],seen={};
+  r.groups.forEach((gp,gi)=>gp.p.filter(Boolean).forEach(id=>{if(seen[id]!=null)out.push(`${nm(id)} is in group ${seen[id]+1} and group ${gi+1}.`);else seen[id]=gi}));
+  if(r.groups.length)playing(r).forEach(id=>{if(seen[id]==null)out.push(`${nm(id)} is playing but isn't in a group.`)});
+  S.apart.forEach(([x,y])=>{if(seen[x]!=null&&seen[x]===seen[y])out.push(`${nm(x)} and ${nm(y)} are in the same group (marked keep apart).`)});
+  S.together.forEach(([x,y])=>{if(seen[x]!=null&&seen[y]!=null&&seen[x]!==seen[y])out.push(`${nm(x)} and ${nm(y)} are in different groups (marked keep together).`)});
+  const H=hist(ri);
+  r.groups.forEach((gp,gi)=>{gp.m.forEach(m=>{if(!ok(m)){out.push(`Group ${gi+1} has an unfinished matchup.`);return}
+    const ta=sideT(m);if(m.a.some(x=>tm(x)!==ta)||m.b.some(x=>tm(x)===ta))out.push(`Group ${gi+1}: teammates are facing each other or split across sides.`);
+    m.a.forEach(x=>m.b.forEach(y=>{const n=H.get(H.op,x,y);if(n)out.push(`Rematch: ${nm(x)} vs ${nm(y)} (met ${n}× before).`)}))});
+    if(gp.p.filter(Boolean).length&&!gp.m.length)out.push(`Group ${gi+1} has no matches (it needs players from both teams).`)});
+  return out}
+
+/* ---------- header ---------- */
+function renderHead(){
+  document.title=S.name||'Golf Trip Cup';$('#tname').textContent=S.name||'Golf Trip Cup';$('#tsub').textContent=S.sub||'Ryder Cup-style team match play';
+  const c=cup();
+  $('#cup').innerHTML=[0,1].map(t=>`<div class="tb" style="--c:${col(t)}"><div class="n cond">${tn(t)}</div><div class="pts cond">${half(t?c.pb:c.pa)}</div><div class="meta">${half(t?c.fb:c.fa)} final · ${S.players.filter(p=>(+p.team||0)===t).length} players</div></div>`).join('');
+  let live='Big numbers include matches in progress (leader takes the point, all square splits it).';
+  if(c.tot){const won=c.fa>=c.need?0:c.fb>=c.need?1:-1;live=won>=0?`<b>${tn(won)} win the Cup, ${half(won?c.fb:c.fa)}–${half(won?c.fa:c.fb)}.</b>`:`${half(c.dec)} of ${half(c.tot)} points decided · ${half(c.need)} wins the Cup. `+live}
+  $('#live').innerHTML=live}
+
+/* ---------- board ---------- */
+function mrow(r,m,x){const ta=sideT(m),lt=leadT(m,x);
+  return `<div class="mrow"><div class="sa">${sideNm(m.a)}</div><div class="mst"><b class="cond" style="color:${lt<0?'var(--ink)':col(lt)}">${shortRes(x)}</b><span class="muted">${subRes(x)}</span></div><div class="sb">${sideNm(m.b)}</div></div>`}
+function renderBoard(){let h='';
+  if(!S.rounds.length||!S.rounds.some(r=>r.groups.length))h+=`<p class="note">No matches yet. Add players and rounds in Setup, then tap <b>Suggest groups</b> for each round.</p>`;
+  S.rounds.forEach((r,ri)=>{if(!r.groups.length)return;let fa=0,fb=0;r.groups.forEach(gp=>gp.m.forEach(m=>{const x=mres(r,m);if(x.bad)return;const sw=sideT(m)===1;fa+=sw?x.pb:x.pa;fb+=sw?x.pa:x.pb}));
+    h+=`<h3 class="cond">${esc(r.name)} <span class="muted" style="font-family:Inter">· ${FMT[r.format].l}${r.course.name?' · '+esc(r.course.name):''}</span></h3><p class="muted" style="margin:0 0 4px">This round: <b style="color:${col(0)}">${tn(0)} ${half(fa)}</b> · <b style="color:${col(1)}">${tn(1)} ${half(fb)}</b></p>`;
+    r.groups.forEach((gp,gi)=>{if(!gp.m.length)return;h+=`<div class="muted" style="margin-top:8px;font-weight:600">Group ${gi+1}</div>`+gp.m.map(m=>mrow(r,m,mres(r,m))).join('')});
+    const s=skins(r);if(s){const w=Object.entries(s.wins).sort((a,b)=>b[1]-a[1]);h+=`<div class="note">Skins${r.skinsNet?' (net)':' (gross)'}: ${w.length?w.map(([id,n])=>`${nmc(id)} ${n}`).join(' · '):'none yet'}${s.tot&&s.pot?` · ${fmt(s.per).replace('+','')} a skin`:''}${s.carry?` · ${s.carry} carrying`:''}</div>`}});
+  const rec=records().filter(q=>q.played);
+  if(rec.length)h+=`<h3 class="cond">MVP race</h3><div class="scroll"><table><tr><th style="text-align:left">Player</th><th>Pts</th><th>W-L-H</th><th>Holes +/−</th></tr>${rec.map((q,i)=>`<tr><td style="text-align:left">${i+1}. ${nmc(q.id)}</td><td class="h">${half(q.pts)}</td><td>${q.w}-${q.l}-${q.h}</td><td>${q.mar>0?'+':''}${q.mar}</td></tr>`).join('')}</table></div><p class="muted">Points include matches in progress. Ties break on wins, then holes won minus lost.</p>`;
+  $('#board').innerHTML=h}
+
+/* ---------- play ---------- */
+function gkeys(r,gp){const ks=[],add=(k,label,t,id)=>{if(!ks.some(x=>x.k===k))ks.push({k,label,t,id})};
+  gp.m.forEach(m=>{if(!ok(m))return;const t=mtype(r,m);if(isTeamT(t)){add(tkey(r,m,0),sideNm(m.a),sideT(m));add(tkey(r,m,1),sideNm(m.b),1-sideT(m))}else[...m.a,...m.b].forEach(id=>add(ikey(r,id),nmc(id),tm(id),id))});
+  if(!FMT[r.format].team)gp.p.filter(id=>id&&P(id)).forEach(id=>add(ikey(r,id),nmc(id),tm(id),id));
+  return ks.sort((a,b)=>a.t-b.t)}
+const seg=(items,cur,attr)=>`<div class="seg" style="margin-bottom:8px">${items.map((t,i)=>`<button data-${attr}="${i}" class="${i===cur?'on':''}">${t}</button>`).join('')}</div>`;
+function strokeNote(r,m,h,st){const out=[];
+  if(isTeamT(st.t))[[st.ta,m.a],[st.tb,m.b]].forEach(([k,ids])=>{const s=onHole(k,h,r);if(s)out.push(`${sideNm(ids)} ${s}`)});
+  else[[st.a,m.a],[st.b,m.b]].forEach(([ks,ids])=>ids.forEach((id,i)=>{const s=onHole(ks[i],h,r);if(s)out.push(`${nmc(id)} ${s}`)}));
+  return out.length?'Strokes here: '+out.join(', '):'No strokes on this hole'}
+function renderPlay(){const el=$('#playv');
+  const rs=S.rounds.filter(r=>r.groups.length);if(!rs.length){el.innerHTML='<p class="note">No groups yet. Set up rounds and groups in Setup.</p>';return}
+  if(pr>=S.rounds.length||!S.rounds[pr].groups.length)pr=S.rounds.indexOf(rs[0]);const r=S.rounds[pr];if(pg>=r.groups.length)pg=0;const gp=r.groups[pg];const O=ord(r);if(!O.includes(hole))hole=O[0];
+  const ks=gkeys(r,gp),h=hole,par=+r.course.par[h-1]||4,done=x=>ks.length&&ks.every(k=>g(k.k,x)!=null);
+  let html=seg(S.rounds.map(x=>esc(x.name)),pr,'pr').replace(/<button data-pr="(\d+)"/g,(s,i)=>S.rounds[i].groups.length?s:s+' disabled')+seg(r.groups.map((x,i)=>'Group '+(i+1)),pg,'pg');
+  html+=`<div class="holehd"><button class="nav2" id="prev" aria-label="Previous hole">‹</button><div class="meta"><div class="num cond">Hole ${h}</div><span>Par ${par} · SI ${esc(r.course.si[h-1])}</span></div><button class="nav2" id="next" aria-label="Next hole">›</button></div>`;
+  html+=`<div class="strip">${O.map(x=>`<button data-go="${x}" class="${x===h?'cur':done(x)?'done':''}" aria-label="Hole ${x}">${x}</button>`).join('')}</div>`;
+  const cs=canScore();
+  html+=ks.map(k=>{const v=g(k.k,h);return `<div class="pl" style="border-left:4px solid ${col(k.t)};padding-left:8px"><div class="who cond">${k.label}${k.id?`<small>course hcp ${CH(r,k.id)}</small>`:'<small>team score</small>'}</div><button data-k="${esc(k.k)}" data-op="-1" aria-label="minus one" ${cs?'':'disabled'}>−</button><div class="sc cond">${v==null?'·':v}</div><button data-k="${esc(k.k)}" data-op="1" aria-label="plus one" ${cs?'':'disabled'}>+</button></div>`}).join('');
+  if(cs&&ks.some(k=>g(k.k,h)!=null))html+=`<button class="btn" data-act="clrh" style="margin-top:8px">Clear hole ${h}</button>`;
+  html+=`<div class="res">${gp.m.map(m=>{const x=mres(r,m);if(x.bad)return`<div>Matchup incomplete. Fix it in Setup.</div>`;const lt=leadT(m,x);
+    return `<div style="padding:4px 0;border-bottom:1px solid var(--line)"><div>${sideNm(m.a)} <span class="muted">vs</span> ${sideNm(m.b)}</div><div><b class="cond" style="font-size:20px;color:${lt<0?'var(--ink)':col(lt)}">${lt<0?shortRes(x):(lt===sideT(m)?sideNm(m.a):sideNm(m.b))+' '+shortRes(x)}</b> <span class="muted">${subRes(x)}</span></div><div class="muted">${strokeNote(r,m,h,x.st)}</div></div>`}).join('')}`;
+  const s=skins(r);if(s){const hh=s.holes[h];html+=`<div class="muted">Skins on ${h}: ${hh?hh.who?`${nmc(hh.who)} wins ${hh.n>1?hh.n+' skins':'the skin'}`:'tied'+(r.skinsCarry?', carries':''):'waiting for every score'}</div>`}
+  html+='</div>';if(S.locked)html+='<p class="note">Scoring is locked by the organizer.</p>';el.innerHTML=html}
+
+/* ---------- cards ---------- */
+function renderCards(){const el=$('#cardv');const rs=S.rounds.filter(r=>r.groups.length);if(!rs.length){el.innerHTML='<p class="note">No groups yet.</p>';return}
+  if(cr>=S.rounds.length||!S.rounds[cr].groups.length)cr=S.rounds.indexOf(rs[0]);const r=S.rounds[cr];if(cgi>=r.groups.length)cgi=0;const gp=r.groups[cgi],ks=gkeys(r,gp),ms=gp.m.filter(ok),res=ms.map(m=>mres(r,m)),O=ord(r),s=skins(r);
+  let h=seg(S.rounds.map(x=>esc(x.name)),cr,'cr').replace(/<button data-cr="(\d+)"/g,(q,i)=>S.rounds[i].groups.length?q:q+' disabled')+seg(r.groups.map((x,i)=>'Group '+(i+1)),cgi,'cg');
+  h+=`<div class="scroll"><table><tr><th>Hole</th><th>Par</th><th>SI</th>${ks.map(k=>`<th class="ps">${k.label}</th>`).join('')}${ms.map((m,i)=>`<th class="ps">M${i+1}</th>`).join('')}</tr>`;
+  const sumRow=(lab,hs)=>`<tr class="sum"><td>${lab}</td><td>${hs.reduce((a,x)=>a+(+r.course.par[x-1]||0),0)}</td><td></td>${ks.map(k=>{const v=hs.map(x=>g(k.k,x));return`<td class="ps">${v.every(x=>x!=null)?v.reduce((a,b)=>a+b,0):''}</td>`}).join('')}${ms.map(()=>'<td class="ps"></td>').join('')}</tr>`;
+  O.forEach((x,i)=>{h+=`<tr><td class="h">${x}</td><td>${esc(r.course.par[x-1])}</td><td class="muted">${esc(r.course.si[x-1])}</td>${ks.map(k=>{const v=g(k.k,x),sk=s&&k.id&&s.holes[x]&&s.holes[x].who===k.id;return`<td class="ps"${sk?' title="won the skin" style="font-weight:700;text-decoration:underline"':''}>${v==null?'':v}</td>`}).join('')}${ms.map((m,j)=>{const q=res[j].hs[x];if(!q)return'<td class="ps"></td>';const lt=q.up>0?sideT(m):q.up<0?1-sideT(m):-1;return`<td class="ps" style="color:${lt<0?'var(--mute)':col(lt)};font-weight:700">${q.up?Math.abs(q.up)+' UP':'AS'}</td>`}).join('')}</tr>`;
+    if(i===8)h+=sumRow(O===O10?'In':'Out',O.slice(0,9))});
+  h+=sumRow(O===O10?'Out':'In',O.slice(9))+sumRow('Total',O)+'</table></div>';
+  h+=`<div class="note">${ms.map((m,i)=>`M${i+1}: ${sideNm(m.a)} vs ${sideNm(m.b)} · <b>${shortRes(res[i])}</b> (${subRes(res[i])})`).join('<br>')||'No matches in this group.'}${s?'<br>Underlined score = won the skin.':''}</div>`;
+  el.innerHTML=h}
+
+/* ---------- money ---------- */
+function renderMoney(){const N=money(),c=cup(),ids=S.players.map(p=>p.id);
+  if(!ids.length){$('#moneyv').innerHTML='<p class="note">Add players in Setup.</p>';return}
+  const net=ids.map(id=>N[id].cup+N[id].sk+N[id].mvp);
+  let h=`<p class="muted" style="margin:0 0 8px">${c.tot&&c.dec<c.tot?'As it stands right now (includes matches in progress). ':''}Buy-ins: Cup ${fmt(+S.money.cup||0)}, skins ${fmt(+S.money.skins||0)} a round, MVP ${fmt(+S.money.mvp||0)}.</p>`;
+  h+=`<div class="scroll"><table><tr><th style="text-align:left">Player</th><th>Cup</th><th>Skins</th><th>MVP</th><th>Net</th></tr>${ids.map((id,i)=>`<tr><td style="text-align:left">${nmc(id)}</td><td class="${cls(N[id].cup)}">${fmt(N[id].cup)}</td><td class="${cls(N[id].sk)}">${fmt(N[id].sk)}</td><td class="${cls(N[id].mvp)}">${fmt(N[id].mvp)}</td><td class="h ${cls(net[i])}">${fmt(net[i])}</td></tr>`).join('')}</table></div>`;
+  const st=settleList(ids,net);h+=`<h3 class="cond">Easiest way to settle</h3>${st.length?st.map(x=>`<div class="bet">${x}</div>`).join(''):'<p class="muted">Nothing owed yet.</p>'}`;
+  $('#moneyv').innerHTML=h}
+
+/* ---------- setup ---------- */
+const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${l}</option>`;
+const popts=(cur,filter)=>opt('','—',cur)+S.players.filter(p=>!filter||filter(p)).map(p=>opt(p.id,esc(p.name||'Player'),cur)).join('');
+const inp=(p,v,ty,extra)=>`<input data-p="${p}" data-ty="${ty}" value="${esc(v??'')}" ${ty==='s'?'':'type="number" inputmode="decimal"'} ${extra||''}>`;
+function renderSetup(){let h=`<fieldset ${orgOK?'':'disabled'} style="border:0;padding:0;margin:0;min-width:0">`;
+  h+=`<h3 class="cond">Trip</h3><div class="grid2"><div class="fld"><label>Cup name</label>${inp('name',S.name,'s','maxlength="40"')}</div><div class="fld"><label>Subtitle (place, dates)</label>${inp('sub',S.sub,'s','maxlength="60"')}</div>
+    ${[0,1].map(t=>`<div class="fld"><label>Team ${'AB'[t]} name and colour</label><div style="display:flex;gap:6px">${inp('teams.'+t+'.name',S.teams[t].name,'s','maxlength="24"')}<input type="color" data-p="teams.${t}.color" data-ty="c" value="${esc(S.teams[t].color)}" style="width:56px;flex:none;padding:2px" aria-label="Team ${'AB'[t]} colour"></div></div>`).join('')}</div>`;
+  h+=`<h3 class="cond">Players</h3><p class="muted" style="margin:0 0 8px">Handicap index from GHIN (plus handicaps as negative, e.g. -1.2). Each round works out course handicaps from its rating and slope.</p>
+    <div style="display:grid;gap:6px">${S.players.map((p,i)=>`<div class="prow"><input data-p="players.${i}.name" data-ty="s" maxlength="20" value="${esc(p.name)}" aria-label="Name"><input data-p="players.${i}.idx" data-ty="n" data-blank="1" type="number" inputmode="decimal" step="0.1" min="-10" max="54" value="${esc(p.idx??'')}" aria-label="Index" placeholder="Index"><select data-p="players.${i}.team" data-ty="i" aria-label="Team">${opt(0,tn(0),p.team)}${opt(1,tn(1),p.team)}</select><button class="btn x" data-act="delp" data-i="${i}" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="addp">Add player</button></div>
+    <details><summary>Add several at once</summary><p class="muted" style="margin:0 0 6px">One per line: name, index, team (A or B). Example: <code>Ed, 8.4, A</code></p><textarea id="bulk" rows="5" style="width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font:inherit"></textarea><button class="btn" data-act="bulk" style="margin-top:6px">Add these players</button></details>
+    <p class="muted">${[0,1].map(t=>`${tn(t)}: ${S.players.filter(p=>(+p.team||0)===t).length}`).join(' · ')}</p>`;
+  h+=`<h3 class="cond">Keep apart / keep together</h3><p class="muted" style="margin:0 0 8px">Used by Suggest groups. Keep apart = never in the same group (e.g. brothers). Keep together = same group (e.g. cart mates).</p>
+    ${[['apart','Keep apart'],['together','Keep together']].map(([k,l])=>S[k].map((pr2,i)=>`<div class="prow3"><span class="muted">${l}</span><select data-pair="${k}.${i}.0">${popts(pr2[0])}</select><select data-pair="${k}.${i}.1">${popts(pr2[1])}</select><button class="btn x" data-act="delpair" data-k="${k}" data-i="${i}" aria-label="Remove">×</button></div>`).join('')).join('')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="addpair" data-k="apart">Add keep apart</button><button class="btn" data-act="addpair" data-k="together">Add keep together</button></div>`;
+  h+=`<h3 class="cond">Money</h3><div class="grid2"><div class="fld"><label>Cup buy-in per player ($)</label>${inp('money.cup',S.money.cup,'n','min="0"')}</div><div class="fld"><label>Skins buy-in per round ($)</label>${inp('money.skins',S.money.skins,'n','min="0"')}</div><div class="fld"><label>MVP buy-in per player ($)</label>${inp('money.mvp',S.money.mvp,'n','min="0"')}</div><div class="fld"><label>MVP payout split (e.g. 100, or 50,30,20)</label>${inp('money.shares',S.money.shares,'s','maxlength="30"')}</div></div>
+    <p class="muted">Cup pot goes to the winning team, split evenly (a tied Cup refunds everyone). Skins pot each round splits by skins won. MVP = most Cup points.</p>`;
+  h+=`<h3 class="cond">Rounds</h3>`+S.rounds.map((r,ri)=>roundBox(r,ri)).join('')+`<button class="btn" data-act="addr" style="margin-top:8px">Add round</button>`;
+  h+='</fieldset>';
+  h+=`<h3 class="cond">Organizer</h3>`;
+  if(!orgOK)h+=`<p class="note">Setup is locked by the organizer. Scores can still be entered.</p><button class="btn" data-act="orgin">Enter organizer PIN</button>`;
+  else h+=`<p class="muted" style="margin:0 0 8px">${S.org?'An organizer PIN is set. Only phones that entered it can change setup.':'Set an organizer PIN so only you can change setup. Anyone with the link can still enter scores (use the scorer PIN from the start screen to limit that).'}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="opin" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" style="width:130px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px"><button class="btn" data-act="orgset">${S.org?'Change PIN':'Set PIN'}</button>${S.org?'<button class="btn" data-act="orgclr">Remove PIN</button>':''}</div>
+    <div class="tg"><label for="lk">Lock scoring (Cup is over; nobody can change scores)</label><input type="checkbox" id="lk" data-p="locked" data-ty="b" ${S.locked?'checked':''}></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="clone">Copy setup to a new trip</button><button class="btn warn" data-act="reset">Reset this trip</button></div>
+    <p class="muted">Copy keeps players, teams, rules, money and courses, and clears groups and scores, under a new trip code.</p>
+    <span id="confirm" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-size:14px">Erase every player, round and score?</span><button class="btn warn" data-act="resetyes">Erase</button><button class="btn" data-act="resetno">Keep</button></span>`;
+  $('#setupv').innerHTML=h}
+function roundBox(r,ri){const f=FMT[r.format],ids=playing(r),P0=`rounds.${ri}`;
+  let h=`<details class="gbox" data-rid="${r.id}" ${openR[r.id]?'open':''}><summary><span><b class="cond" style="font-size:20px">${esc(r.name)}</b> <span class="muted">· ${f.l}${r.course.name?' · '+esc(r.course.name):''} · ${r.groups.length} groups</span></span></summary>`;
+  h+=`<div class="grid2"><div class="fld"><label>Round name</label>${inp(P0+'.name',r.name,'s','maxlength="30"')}</div><div class="fld"><label>Format</label><select data-p="${P0}.format" data-ty="s">${Object.entries(FMT).map(([k,v])=>opt(k,v.l,r.format)).join('')}</select></div>
+    ${r.format==='singles'?`<div class="fld"><label>Singles in a foursome</label><select data-p="${P0}.mode" data-ty="s">${opt('one','Each player plays one opponent',r.mode)}${opt('both','Each player plays both opponents',r.mode)}</select></div>`:''}
+    <div class="fld"><label>Points per match</label>${inp(P0+'.pts',r.pts,'n','min="0" max="10" step="0.5"')}</div>
+    <div class="fld"><label>${r.format==='scramble'?'Handicap: % of low player':r.format==='foursomes'?'Handicap: % of combined':'Handicap allowance %'}</label>${inp(P0+'.allow',r.allow,'n','min="0" max="100"')}</div>
+    ${r.format==='scramble'?`<div class="fld"><label>Handicap: % of high player</label>${inp(P0+'.allow2',r.allow2,'n','min="0" max="100"')}</div>`:''}
+    <div class="fld"><label>Starting hole</label><select data-p="${P0}.start" data-ty="i">${opt(1,'Hole 1',r.start)}${opt(10,'Hole 10',r.start)}</select></div></div>`;
+  h+=`<h3 class="cond" style="font-size:17px">Course</h3><div class="grid2"><div class="fld"><label>Course</label>${inp(P0+'.course.name',r.course.name,'s','maxlength="40"')}</div><div class="fld"><label>Tees</label>${inp(P0+'.course.tee',r.course.tee,'s','maxlength="20"')}</div><div class="fld"><label>Course rating</label>${inp(P0+'.course.rating',r.course.rating,'n','min="50" max="85" step="0.1"')}</div><div class="fld"><label>Slope</label>${inp(P0+'.course.slope',r.course.slope,'n','min="55" max="155"')}</div></div>
+    ${S.rounds.length>1?`<div class="fld" style="margin-top:8px"><label>Copy course from</label><select data-copy="${ri}">${opt('','—','')}${S.rounds.map((x,i)=>i===ri?'':opt(i,esc(x.name)+(x.course.name?' ('+esc(x.course.name)+')':''),'')).join('')}</select></div>`:''}
+    <details><summary>Par and stroke index by hole (par ${parTot(r)})</summary>${['par','si'].map(k=>`<div class="muted" style="margin:6px 0 4px">${k==='par'?'Par':'Stroke index'}</div><div class="cg18">${O18.map(x=>`<label><span>${x}</span><input data-p="${P0}.course.${k}.${x-1}" data-ty="i" type="number" inputmode="numeric" min="${k==='par'?3:1}" max="${k==='par'?6:18}" value="${esc(r.course[k][x-1])}"></label>`).join('')}</div>`).join('')}</details>`;
+  h+=`<h3 class="cond" style="font-size:17px">Who's playing</h3><div class="chips">${S.players.map(p=>`<label style="border-color:${col(+p.team||0)}"><input type="checkbox" data-play="${ri}" value="${p.id}" ${ids.includes(p.id)?'checked':''}> ${esc(p.name||'Player')}</label>`).join('')||'<span class="muted">Add players first.</span>'}</div>`;
+  h+=`<details><summary>Course handicaps (${ids.length} players)</summary><p class="muted" style="margin:0 0 6px">Worked out from index × slope ÷ 113 + (rating − par). Type a number to override (e.g. to match GHIN).</p><div class="scroll"><table><tr><th style="text-align:left">Player</th><th>Index</th><th>Course hcp</th><th>Override</th></tr>${ids.map(id=>`<tr><td style="text-align:left">${nmc(id)}</td><td>${esc(P(id).idx??'')}</td><td class="h">${CH(r,id)}</td><td><input class="sm" data-p="${P0}.hc.${id}" data-ty="n" data-blank="1" type="number" inputmode="numeric" min="-10" max="60" value="${esc(r.hc[id]??'')}" style="width:70px"></td></tr>`).join('')}</table></div></details>`;
+  if(!f.team)h+=`<details><summary>Skins (${r.skins?'on':'off'})</summary><div class="tg"><label>Play skins this round</label><input type="checkbox" data-p="${P0}.skins" data-ty="b" ${r.skins?'checked':''}></div>
+    ${r.skins?`<div class="tg"><label>Net skins (off when gross)</label><input type="checkbox" data-p="${P0}.skinsNet" data-ty="b" ${r.skinsNet?'checked':''}></div><div class="tg"><label>Tied holes carry over</label><input type="checkbox" data-p="${P0}.skinsCarry" data-ty="b" ${r.skinsCarry?'checked':''}></div>
+    ${r.skinsNet?`<div class="fld"><label>Skins handicap allowance %</label>${inp(P0+'.skinsAllow',r.skinsAllow,'n','min="0" max="100"')}</div>`:''}
+    <div class="muted" style="margin:8px 0 4px">Who's in</div>${rIds(r).map(id=>`<div class="prow2"><span>${nmc(id)}</span><select data-p="${P0}.sk.${id}" data-ty="s">${opt('in','In',r.sk[id]||'in')}${opt('pay','Pays, can\'t win',r.sk[id])}${opt('out','Not in skins',r.sk[id])}</select></div>`).join('')||'<span class="muted">Groups first.</span>'}`:''}</details>`;
+  h+=`<h3 class="cond" style="font-size:17px">Groups and matches</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="sugg" data-ri="${ri}" style="background:var(--ink);color:var(--bg)">Suggest groups</button><button class="btn" data-act="addg" data-ri="${ri}">Add group</button>${r.groups.length?`<button class="btn" data-act="clrg" data-ri="${ri}">Clear groups</button>`:''}</div>
+    <p class="muted">Suggest groups balances the teams in each group, avoids repeat groupings and matchups from earlier rounds, and follows keep apart/together. Tap again for a different mix, then adjust by hand.</p>`;
+  r.groups.forEach((gp,gi)=>{const n=Math.max(4,gp.p.length),mem=gp.p.filter(id=>id&&P(id)),teamN=r.format!=='singles';
+    h+=`<div class="gbox"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Group ${gi+1}</b><span style="display:flex;gap:6px"><button class="btn" data-act="rebm" data-ri="${ri}" data-gi="${gi}">Redo matches</button><button class="btn x" data-act="delg" data-ri="${ri}" data-gi="${gi}" aria-label="Remove group">×</button></span></div>
+      <div class="slots">${Array.from({length:n},(_,si)=>`<select data-gs="${ri}.${gi}.${si}" aria-label="Group ${gi+1} player ${si+1}" style="border-left:4px solid ${gp.p[si]&&P(gp.p[si])?col(tm(gp.p[si])):'var(--line)'}">${popts(gp.p[si]||'')}</select>`).join('')}</div>
+      <div class="muted" style="margin:8px 0 4px">Matches</div>${gp.m.map((m,mi)=>`<div class="mline">${['a','b'].map((sd,si2)=>`<span class="side">${(m[sd].length?m[sd]:['']).map((id,k)=>`<select data-ms="${ri}.${gi}.${mi}.${sd}.${k}" aria-label="Side ${sd.toUpperCase()} player">${opt('','—',id)}${mem.filter(x=>si2===0?tm(x)===0:tm(x)===1).map(x=>opt(x,esc(P(x).name||'Player'),id)).join('')}</select>`).join('')}</span>`).join('<span class="muted">vs</span>')}<button class="btn x" data-act="delm" data-ri="${ri}" data-gi="${gi}" data-mi="${mi}" aria-label="Remove match">×</button></div>`).join('')||'<p class="muted">No matches.</p>'}
+      <button class="btn" data-act="addm" data-ri="${ri}" data-gi="${gi}" data-two="${teamN?1:0}">Add match</button></div>`});
+  const ck=checks(ri);if(ck.length)h+=`<div class="note"><b>Checks</b><br>${ck.join('<br>')}</div>`;else if(r.groups.length)h+=`<p class="muted">Checks: all good. No rematches, rules followed.</p>`;
+  h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${ri?`<button class="btn" data-act="upr" data-ri="${ri}">Move up</button>`:''}<button class="btn warn" data-act="delr" data-ri="${ri}">Delete round</button></div></details>`;
+  return h}
+
+/* ---------- rules ---------- */
+function renderRules(){const li=a=>'<ul>'+a.filter(Boolean).map(x=>`<li>${x}</li>`).join('')+'</ul>';const c=cup();
+  let h=`<h3 class="cond">The Cup</h3>`+li([`Two teams: ${tn(0)} and ${tn(1)}. Every match is worth points; a win takes them all, a halved match splits them.`,c.tot?`${half(c.tot)} points are on the table. ${half(c.need)} wins the Cup. A tie (${half(c.tot/2)}–${half(c.tot/2)}) means nobody wins it.`:'',
+    'Match play: the lower net score on a hole wins it. A match ends once one side is up by more holes than are left (for example 3&2).',
+    'Handicaps: course handicap = index × slope ÷ 113 + (course rating − par), rounded. Strokes are given off the lowest player in each match, on the hardest holes first by stroke index.']);
+  S.rounds.forEach(r=>{const f=r.format;h+=`<h3 class="cond">${esc(r.name)}: ${FMT[f].l}</h3>`+li([r.course.name?`${esc(r.course.name)}${r.course.tee?' ('+esc(r.course.tee)+' tees)':''}, rating ${esc(r.course.rating)}, slope ${esc(r.course.slope)}, par ${parTot(r)}. Start on hole ${r.start}.`:'',`${half(+r.pts||0)} point${+r.pts===1?'':'s'} per match.`,
+    f==='singles'?`1 vs 1. Each player gets ${r.allow}% of course handicap, minus the lower player's. ${r.mode==='both'?'In a foursome each player plays both opponents (two matches each).':'In a foursome each player plays one opponent.'}`:
+    f==='fourball'?`2 vs 2, each player plays their own ball; the better net score on each side counts. Each player gets ${r.allow}% of course handicap, off the lowest of the four.`:
+    f==='foursomes'?`2 vs 2, partners alternate shots with one ball. Team handicap = ${r.allow}% of the partners' combined course handicaps; the higher team gets the difference.`:
+    `2 vs 2 scramble: both tee off, pick the best shot, both play from there. Team handicap = ${r.allow}% of the lower course handicap + ${r.allow2}% of the higher; the higher team gets the difference.`,
+    FMT[f].team?'':'Groups of three: the player on the short side plays a match against each opponent.',
+    !FMT[f].team&&r.skins?`Skins: ${r.skinsNet?`net (${r.skinsAllow}% of course handicap, off the lowest)`:'gross'}. Lowest score alone on a hole wins a skin.${r.skinsCarry?' Ties carry to the next hole.':' Ties win nothing.'}${Object.values(r.sk).some(v=>v==='pay')?' Players marked "pays, can\'t win" are in the pot but can\'t take a skin.':''}`:'']);});
+  h+=`<h3 class="cond">Money</h3>`+li([`Cup: ${fmt(+S.money.cup||0)} each; the winning team splits the pot. A tie refunds everyone.`,`Skins: ${fmt(+S.money.skins||0)} per player per round; the pot splits by skins won. No skins won means no money moves.`,`MVP: ${fmt(+S.money.mvp||0)} each; most Cup points wins (ties break on wins, then holes won minus lost). Payout split: ${esc(S.money.shares||'100')}. Tied places share.`,'The Money tab nets everything into the fewest payments.']);
+  $('#rulesv').innerHTML=h}
+
+/* ---------- render ---------- */
+function render(remote){orgOK=!S.org||lsg('cup-org-'+CODE)===S.org;
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));TABS.forEach(t=>$('#v-'+t).hidden=t!==tab);
+  renderHead();
+  if(tab==='board')renderBoard();else if(tab==='play')renderPlay();else if(tab==='cards')renderCards();else if(tab==='money')renderMoney();else if(tab==='rules')renderRules();
+  else if(tab==='setup'){const a=document.activeElement;if(!(remote&&a&&$('#v-setup').contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))renderSetup()}}
+
+/* ---------- saving ---------- */
+async function save(){
+  if(!db||!canWrite)return;
+  if(busy){again=true;return}busy=true;const sv=$('#saved');if(sv)sv.textContent='Saving…';
+  try{await db.doc('rounds/current').set(clone(S));if($('#saved'))$('#saved').textContent='Saved'}
+  catch(e){if(e&&e.code==='permission-denied'){canWrite=false;$('#note').textContent='View only: enter the scorer PIN above to make changes.';render()}else if($('#saved'))$('#saved').textContent='Not saved yet; it will try again on your next change.'}
+  busy=false;if(again){again=false;save()}else{pend=false;window.__pend=false}
+}
+function changed(){if(!window.__loaded)return;pend=true;window.__pend=true;clearTimeout(timer);timer=setTimeout(save,500)}
+
+/* ---------- events ---------- */
+function setPath(p,v){const ks=p.split('.');let x=S;for(let i=0;i<ks.length-1;i++){if(x[ks[i]]==null)x[ks[i]]={};x=x[ks[i]]}x[ks[ks.length-1]]=v}
+function parseVal(t){const ty=t.dataset.ty||'s';if(ty==='b')return t.checked;if(ty==='c')return t.value;if(ty==='s')return t.value.trim().slice(0,+t.getAttribute('maxlength')||40);
+  if(t.value.trim()===''){return t.dataset.blank?null:undefined}const v=+t.value;if(!isFinite(v))return undefined;let x=v;if(t.min!=='')x=Math.max(+t.min,x);if(t.max!=='')x=Math.min(+t.max,x);if(ty==='i')x=Math.round(x);return x}
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.rid)openR[d.dataset.rid]=d.open},true);
+document.addEventListener('change',e=>{const t=e.target;
+  if(!canWrite){render();return}
+  if(t.dataset.p){if(t.dataset.p!=='locked'&&!orgOK){render();return}if(t.dataset.p==='locked'&&!orgOK){render();return}
+    const v=parseVal(t);if(v===undefined){render();return}setPath(t.dataset.p,v);
+    const m=t.dataset.p.match(/^rounds\.(\d+)\.(format|mode)$/);if(m){const r=S.rounds[+m[1]];if(m[2]==='format'){r.allow=FMT[r.format].allow;if(r.format==='scramble')r.allow2=15}rebuild(+m[1])}
+    if(/^rounds\.\d+\.hc\./.test(t.dataset.p)&&v==null){const k=t.dataset.p.split('.');delete S.rounds[+k[1]].hc[k[3]]}
+    changed();render();return}
+  if(!orgOK){render();return}
+  if(t.dataset.pair){const[k,i,j]=t.dataset.pair.split('.');S[k][+i][+j]=t.value}
+  else if(t.dataset.play!=null){const r=S.rounds[+t.dataset.play];const cur=playing(r);r.playing=t.checked?[...new Set([...cur,t.value])]:cur.filter(x=>x!==t.value)}
+  else if(t.dataset.copy!=null){if(t.value==='')return;S.rounds[+t.dataset.copy].course=clone(S.rounds[+t.value].course)}
+  else if(t.dataset.gs){const[ri,gi,si]=t.dataset.gs.split('.').map(Number),r=S.rounds[ri],gp=r.groups[gi];
+    if(t.value)r.groups.forEach(x=>x.p=x.p.map(id=>id===t.value?'':id));gp.p[si]=t.value;while(gp.p.length>4&&!gp.p[gp.p.length-1])gp.p.pop();rebuild(ri,gi);r.groups.forEach((x,i)=>{if(i!==gi)x.m=x.m.map(m=>({...m,a:m.a.map(id=>x.p.includes(id)?id:''),b:m.b.map(id=>x.p.includes(id)?id:'')}))})}
+  else if(t.dataset.ms){const[ri,gi,mi,sd,k]=t.dataset.ms.split('.'),m=S.rounds[+ri].groups[+gi].m[+mi];m[sd][+k]=t.value}
+  else return;
+  changed();render()});
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('nav.tabs a');if(a){e.preventDefault();tab=a.dataset.t;try{history.replaceState(null,'',location.search+'#'+tab)}catch(x){}render();window.scrollTo(0,0);return}
+  const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.pr!=null){pr=+d.pr;pg=0;hole=ord(S.rounds[pr])[0];keepView();render();return}
+  if(d.pg!=null){pg=+d.pg;keepView();render();return}
+  if(d.cr!=null){cr=+d.cr;cgi=0;render();return}
+  if(d.cg!=null){cgi=+d.cg;render();return}
+  if(d.go){hole=+d.go;keepView();render();return}
+  if(b.id==='prev'||b.id==='next'){const O=ord(S.rounds[pr]),i=O.indexOf(hole);hole=O[(i+(b.id==='next'?1:17))%18];keepView();render();window.scrollTo(0,0);return}
+  if(d.op&&d.k){if(!canScore())return;const r=S.rounds[pr],k=d.k;if(!S.scores[k])S.scores[k]=E();let v=S.scores[k][hole-1];v=v==null?(+r.course.par[hole-1]||4):Math.max(1,Math.min(15,v+ +d.op));S.scores[k][hole-1]=v;changed();render();return}
+  const act=d.act;if(!act)return;
+  if(act==='clrh'){if(!canScore())return;const r=S.rounds[pr];gkeys(r,r.groups[pg]).forEach(k=>{if(S.scores[k.k])S.scores[k.k][hole-1]=null});changed();render();return}
+  if(act==='orgin'){const p=prompt('Organizer PIN');if(!p)return;const hsh=await sha(CODE+':org:'+p.trim());if(hsh===S.org){lss('cup-org-'+CODE,hsh);render()}else alert('Wrong PIN');return}
+  if(!canWrite||!orgOK)return;
+  const ri=d.ri!=null?+d.ri:null,gi=d.gi!=null?+d.gi:null,r=ri!=null?S.rounds[ri]:null;
+  switch(act){
+    case'addp':S.players.push({id:uid(),name:'Player '+(S.players.length+1),idx:null,team:S.players.filter(p=>+p.team===0).length>S.players.filter(p=>+p.team===1).length?1:0});break;
+    case'delp':{const id=S.players[+d.i].id;S.players.splice(+d.i,1);S.rounds.forEach(x=>{x.groups.forEach(gp=>{gp.p=gp.p.map(y=>y===id?'':y);gp.m=gp.m.filter(m=>!m.a.includes(id)&&!m.b.includes(id))});if(x.playing)x.playing=x.playing.filter(y=>y!==id)});S.apart=S.apart.filter(q=>!q.includes(id));S.together=S.together.filter(q=>!q.includes(id));break}
+    case'bulk':{const lines=($('#bulk').value||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!lines.length)return;lines.forEach(l=>{const[n,ix,t]=l.split(/[,\t]/).map(x=>(x||'').trim());const v=parseFloat(String(ix||'').replace('+','-'));S.players.push({id:uid(),name:(n||'Player').slice(0,20),idx:isFinite(v)?v:null,team:/^b|^2/i.test(t||'')||(t&&t.toLowerCase()===String(S.teams[1].name).toLowerCase())?1:0})});break}
+    case'addpair':S[d.k].push(['','']);break;
+    case'delpair':S[d.k].splice(+d.i,1);break;
+    case'addr':{const nr=mkRound(S.rounds.length+1);if(S.rounds.length){const last=S.rounds[S.rounds.length-1];nr.course=clone(last.course)}S.rounds.push(nr);openR[nr.id]=true;break}
+    case'delr':if(!confirm('Delete '+r.name+' and its scores?'))return;Object.keys(S.scores).forEach(k=>{if(k.startsWith(r.id+'|'))delete S.scores[k]});S.rounds.splice(ri,1);break;
+    case'upr':[S.rounds[ri-1],S.rounds[ri]]=[S.rounds[ri],S.rounds[ri-1]];break;
+    case'sugg':if(r.groups.some(gp=>gp.m.some(m=>{const x=mres(r,m);return x.thru}))&&!confirm('Scores exist for this round. Regroup anyway? Match scores for changed matchups will no longer count.'))return;suggest(ri);break;
+    case'addg':r.groups.push({id:uid(),p:['','','',''],m:[]});break;
+    case'clrg':if(!confirm('Clear all groups for '+r.name+'?'))return;r.groups=[];break;
+    case'delg':r.groups.splice(gi,1);break;
+    case'rebm':rebuild(ri,gi);break;
+    case'addm':r.groups[gi].m.push(d.two==='1'?{id:uid(),a:['',''],b:['','']}:{id:uid(),a:[''],b:['']});break;
+    case'delm':r.groups[gi].m.splice(+d.mi,1);break;
+    case'orgset':{const p=($('#opin').value||'').trim();if(!/^\d{4}$/.test(p)){alert('Use 4 digits.');return}S.org=await sha(CODE+':org:'+p);lss('cup-org-'+CODE,S.org);break}
+    case'orgclr':S.org=null;break;
+    case'clone':{if(!window.__cloneTrip){alert('Copying needs a connection.');return}const st=clone(S);st.scores={};st.locked=false;st.org=null;st.rounds.forEach(x=>{x.id=uid();x.groups=[];x.sk={}});await window.__cloneTrip(st);return}
+    case'reset':$('#confirm').style.display='inline-flex';return;
+    case'resetno':$('#confirm').style.display='none';return;
+    case'resetyes':{const org=S.org;S=clone(DEF);S.org=org;tab='setup';break}
+    default:return}
+  changed();render()});
+let hashed=false;{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;hashed=true}}
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;render()}});
+window.__DEF=JSON.parse(JSON.stringify(DEF));
+render();
+const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. Check your connection.'},10000);
+(async()=>{
+  await (window.__fbReady||Promise.resolve());
+  db=window.claude?await window.claude.use('db'):null;
+  if(!db){clearTimeout(slow);$('#note').textContent='Can\'t reach the scores server right now. Check your connection and reload.';return}
+  try{const u=await window.claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;render()}}}catch(e){}
+  db.doc('rounds/current').onSnapshot(s=>{clearTimeout(slow);$('#note').textContent=canWrite?'Everything saves automatically and updates live on every phone with this link.':'View only: enter the scorer PIN above to make changes.';
+    if(s.exists&&!pend){const d=s.data();if(d&&Array.isArray(d.players)&&Array.isArray(d.rounds)){S=Object.assign(clone(DEF),clone(d));S.money=Object.assign(clone(DEF.money),S.money||{});if(!S.scores)S.scores={};
+      if(!hashed&&!first0){first0=true;if(S.rounds.some(r=>r.groups.length))tab=Object.keys(S.scores).length?'play':'board'}render(true)}}
+    else if(!s.exists&&!first0){first0=true;render()}},
+    ()=>{clearTimeout(slow);$('#note').textContent='Saving is unavailable right now.'});
+})();
+window.__T={get:()=>S,set:x=>{S=Object.assign(clone(DEF),x);render()},cup,records,money,skins:ri=>skins(S.rounds[ri]),mres:(ri,gi,mi)=>{const r=S.rounds[ri];return mres(r,r.groups[gi].m[mi])},mst:(ri,gi,mi)=>{const r=S.rounds[ri];return mst(r,r.groups[gi].m[mi])},suggest:ri=>{suggest(ri);render()},checks,CH:(ri,id)=>CH(S.rounds[ri],id),save:()=>{changed()}};
+}
+
+</script>
+</body>
+</html>
