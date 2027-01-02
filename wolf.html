@@ -370,9 +370,9 @@ async function x2LoadSaved(){try{for(let i=0;i<40&&!window.__history;i++)await n
 function x2Record(){const m=xMoney(),act=xActive();return{id:histId(),game:GAME.key,gameName:GAME.name,code:roundCode(),date:localISO(),course:String((S.course&&S.course.name)||'').slice(0,200),holes:nineOn()?S.nine:'18',
   players:act.map(i=>({name:pname(i),money:Math.round((m[i]||0)*100)/100}))}}
 const x2plain=v=>String(v??'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
-function x2Golf(){return xActive().map(i=>{let g=0,n=0,p=0,net=0,bir=0,par=0,f=0,fb=0,bk=0,bb=0;const k=+S.players[i].strokes||0;
-  HL().forEach(h=>{const v=S.scores[i]&&S.scores[i][h-1];if(v==null)return;const pr=+S.course.par[h-1]||4;g+=v;n++;p+=pr;net+=v-x2On(k,h);if(v<pr)bir++;else if(v===pr)par++;if(h<=9){f+=v;fb++}else{bk+=v;bb++}});
-  return{i,g,n,tp:g-p,net,ntp:net-p,bir,par,f:fb===9?f:null,b:bb===9?bk:null}})}
+function x2Golf(){return xActive().map(i=>{let g=0,n=0,p=0,net=0,bir=0,par=0,f=0,fb=0,bk=0,bb=0,nf=0,nb=0;const k=+S.players[i].strokes||0;
+  HL().forEach(h=>{const v=S.scores[i]&&S.scores[i][h-1];if(v==null)return;const pr=+S.course.par[h-1]||4;g+=v;n++;p+=pr;net+=v-x2On(k,h);if(v<pr)bir++;else if(v===pr)par++;const nv=v-x2On(k,h);if(h<=9){f+=v;fb++;nf+=nv}else{bk+=v;bb++;nb+=nv}});
+  return{i,g,n,tp:g-p,net,ntp:net-p,bir,par,f:fb===9?f:null,b:bb===9?bk:null,nf,nb}})}
 /* canvas helpers */
 function x2Canvas(W,H,color){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,W,H);return{c,g}}
 function x2Table(g,y,W,heads,rows,opt={}){const x0=48,nameW=opt.nameW||(heads.length>=5?210:heads.length===4?260:300),fs=heads.length>=5?30:34,cw=(W-96-nameW)/Math.max(1,heads.length),rh=opt.rh||62;
@@ -402,9 +402,10 @@ async function x2Share(){const m=xMoney(),act=xActive().slice().sort((a,b)=>(m[b
   y=x2Head(g,y,'How the money added up');
   y=x2Table(g,y,W,cols.map(x=>x.l),act.map(i=>({name:pname(i),cells:cols.map(x=>x.m?{m:x.v[i]||0}:x.v[i])})))+40;
   if(lines.length)y=x2Lines(g,y,W,lines)+20;
-  if(golfOn){y+=20;y=x2Head(g,y,'The golf');const heads=full18?['Out','In','Gross','Net','Birdies']:['Gross','To par','Net','Birdies'];
+  if(golfOn){y+=20;y=x2Head(g,y,'The golf');g.font='500 28px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.7)';g.fillText('Each score: gross / net',48,y-6);y+=34;
+    const heads=full18?['Out','In','Total','To par','Birdies']:['Total','To par','Birdies'];
     const tp=v=>v===0?'E':v>0?'+'+v:'−'+Math.abs(v);
-    y=x2Table(g,y,W,heads,act.map(i=>{const x=gf.find(z=>z.i===i),part=x.n<HL().length?` (${x.n})`:'';return{name:pname(i),cells:full18?[x.f??'·',x.b??'·',x.n?`${x.g} ${tp(x.tp)}`:'·',x.n?x.net:'·',x.bir]:[x.n?x.g+part:'·',x.n?tp(x.tp):'·',x.n?x.net:'·',x.bir]}}),{nameW:full18?260:300})+40}
+    y=x2Table(g,y,W,heads,act.map(i=>{const x=gf.find(z=>z.i===i),part=x.n<HL().length?` (${x.n})`:'';return{name:pname(i),cells:full18?[x.f!=null?`${x.f} / ${x.nf}`:'·',x.b!=null?`${x.b} / ${x.nb}`:'·',x.n?`${x.g} / ${x.net}`:'·',x.n?`${tp(x.tp)} / ${tp(x.ntp)}`:'·',x.bir]:[x.n?`${x.g} / ${x.net}${part}`:'·',x.n?`${tp(x.tp)} / ${tp(x.ntp)}`:'·',x.bir]}}),{nameW:full18?230:300})+40}
   if(st.length){y+=10;y=x2Head(g,y,'Settle up')+4;g.font='500 34px Inter,Arial,sans-serif';g.fillStyle='#fff';st.forEach(s=>{g.fillText(`${pname(s.from)} pays ${pname(s.to)} ${x2fmt(s.m).replace('+','')}`,56,y);y+=48})}
   const out=document.createElement('canvas');out.width=W;out.height=Math.min(c.height,Math.max(1080,y+40));out.getContext('2d').drawImage(c,0,0);
   const blob=await new Promise(r=>out.toBlob(r,'image/png'));const file=new File([blob],`${GAME.key}-results.png`,{type:'image/png'});
@@ -731,7 +732,7 @@ async function deleteRosterPlayer(name){const k=rxKey(name),i=ROSTER.findIndex(y
   if(!window.__players)return false;try{await window.__players.del(name);return true}catch(e){return false}}
 
 /* ---------- Venmo: a pay button on each settle-up line ---------- */
-const vmNote=()=>encodeURIComponent('Golf'+(S.course&&S.course.name?' at '+S.course.name:'')+', '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'}));
+const vmNote=()=>'golf';
 function vBtn(from,to,amt){const p=S.players[to],h=p&&p.venmo;if(!h||!(amt>0.004))return'';
   return ` <a class="vm" href="https://venmo.com/${encodeURIComponent(h)}?txn=pay&amount=${(Math.round(amt*100)/100).toFixed(2)}&note=${vmNote()}" target="_blank" rel="noopener">Pay ${rxE(p.name||'')} on Venmo</a>`}
 

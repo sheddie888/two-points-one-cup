@@ -367,7 +367,7 @@ async function saveRosterPlayer(p){const x={name:String(p.name).trim().slice(0,3
 async function deleteRosterPlayer(name){const k=rxKey(name),i=ROSTER.findIndex(y=>rxKey(y.name)===k);if(i>=0)ROSTER[i]=Object.assign({},ROSTER[i],{deleted:true});rxLS.set('golf-roster',ROSTER);
   if(!window.__players)return false;try{await window.__players.del(name);return true}catch(e){return false}}
 
-const vmNoteR=()=>encodeURIComponent(((S.name||'Golf trip')+', '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})).slice(0,80));
+const vmNoteR=()=>'golf';
 function vBtnR(from,to,amt){const p=P(to),h=p&&p.venmo;if(!h||!(amt>0.004))return'';return ` <a class="vm" href="https://venmo.com/${encodeURIComponent(h)}?txn=pay&amount=${(Math.round(amt*100)/100).toFixed(2)}&note=${vmNoteR()}" target="_blank" rel="noopener">Pay ${esc(p.name||'')} on Venmo</a>`}
 let rxOpenR=false;document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='rxmanR')rxOpenR=e.target.open},true);
 /* ---------- lookups ---------- */
