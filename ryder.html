@@ -553,18 +553,27 @@ function renderMoney(){const N=money(),c=cup(),ids=S.players.map(p=>p.id);
 const cupNet=()=>{const N=money();return S.players.map(p=>({name:p.name||'Player',money:Math.round((N[p.id].cup+N[p.id].sk+N[p.id].mvp)*100)/100}))};
 const cupISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 async function cupLoadSaved(){try{for(let i=0;i<40&&!window.__history;i++)await new Promise(r=>setTimeout(r,500));if(!window.__history)return;const l=await window.__history.list();window.__cupSaved=l.find(x=>x&&x.id==='cup-'+CODE&&!x.deleted)||null;if(window.__cupSaved)try{renderMoney()}catch(e){}}catch(e){}}
-async function cupShare(){const c0=cup(),rows=cupNet().sort((a,b)=>b.money-a.money);
-  const W=1080,H=Math.max(1080,600+rows.length*86),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
-  g2.fillStyle='#14213d';g2.fillRect(0,0,W,H);
-  try{const img=new Image();img.src='logo-cup.png';await img.decode();g2.drawImage(img,64,56,150,150)}catch(e){}
-  g2.fillStyle='#fff';g2.font='700 76px "Barlow Condensed",Arial Narrow,sans-serif';g2.fillText(String(S.name||'Golf Trip Cup').slice(0,26),240,135);
-  g2.font='500 38px Inter,Arial,sans-serif';g2.fillStyle='rgba(255,255,255,.8)';g2.fillText(String(S.sub||'').slice(0,44),240,190);
+async function cupShare(){const c0=cup(),N=money(),R=Object.fromEntries(records().map(q=>[q.id,q])),ids=S.players.map(p=>p.id),net=id=>N[id].cup+N[id].sk+N[id].mvp;
+  const order=ids.slice().sort((a,b)=>net(b)-net(a)),st=settleList(ids,ids.map(net)).map(x=>String(x).replace(/<a[\s\S]*$/,'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&'));
+  const W=1080,rh=62,H=Math.max(1080,560+order.length*rh*2+st.length*48+260),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
+  g2.fillStyle='#14213d';g2.fillRect(0,0,W,H);g2.fillStyle='rgba(255,255,255,.08)';g2.fillRect(0,0,W,250);
+  try{const img=new Image();img.src='logo-cup.png';await img.decode();g2.drawImage(img,56,48,150,150)}catch(e){}
+  g2.fillStyle='#fff';g2.font='700 76px "Barlow Condensed",Arial Narrow,sans-serif';g2.fillText(String(S.name||'Golf Trip Cup').slice(0,26),236,126);
+  g2.font='500 36px Inter,Arial,sans-serif';g2.fillStyle='rgba(255,255,255,.8)';g2.fillText(String(S.sub||'').slice(0,44),236,182);
   const tn=t=>String(S.teams[t].name||('Team '+'AB'[t])).slice(0,14);
-  g2.font='800 88px Inter,Arial,sans-serif';g2.fillStyle=S.teams[0].color||'#c8102e';g2.fillText(half(c0.pa),80,340);g2.textAlign='right';g2.fillStyle=S.teams[1].color||'#1f4e9c';g2.fillText(half(c0.pb),W-80,340);
-  g2.font='600 40px Inter,Arial,sans-serif';g2.fillStyle='#fff';g2.fillText(tn(1),W-80,395);g2.textAlign='left';g2.fillText(tn(0),80,395);
-  let y=500;rows.forEach((r,k)=>{g2.fillStyle=k%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g2.fillRect(48,y-58,W-96,80);g2.fillStyle='#fff';g2.font='600 44px Inter,Arial,sans-serif';g2.fillText(`${k+1}. ${r.name}`.slice(0,24),80,y);
-    g2.textAlign='right';g2.fillStyle=r.money>0.004?'#7CE3A1':r.money<-0.004?'#FFA39A':'#fff';g2.fillText(fmt(r.money),W-80,y);g2.textAlign='left';y+=86});
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'golf-trip-cup-results.png',{type:'image/png'});
+  g2.font='800 96px Inter,Arial,sans-serif';g2.fillStyle=S.teams[0].color||'#c8102e';g2.fillText(half(c0.pa),64,360);g2.textAlign='right';g2.fillStyle=S.teams[1].color||'#1f4e9c';g2.fillText(half(c0.pb),W-64,360);
+  g2.font='600 38px Inter,Arial,sans-serif';g2.fillStyle='#fff';g2.fillText(tn(1),W-64,414);g2.textAlign='left';g2.fillText(tn(0),64,414);
+  const head=(y,t)=>{g2.fillStyle='#e8b93b';g2.font='700 40px "Barlow Condensed",Arial Narrow,sans-serif';g2.fillText(t.toUpperCase(),48,y);return y+58};
+  const table=(y,heads,rows)=>{const nameW=300,cw=(W-96-nameW)/heads.length;g2.font='600 28px Inter,Arial,sans-serif';g2.fillStyle='rgba(255,255,255,.65)';g2.textAlign='right';heads.forEach((h,k)=>g2.fillText(h,48+nameW+cw*(k+1)-12,y));g2.textAlign='left';y+=20;
+    rows.forEach((r,ri)=>{g2.fillStyle=ri%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g2.fillRect(48,y,W-96,rh);const ty=y+rh/2+12;if(r.col){g2.fillStyle=r.col;g2.fillRect(48,y,12,rh)}g2.fillStyle='#fff';g2.font='600 34px Inter,Arial,sans-serif';g2.fillText(String(r.name).slice(0,14),76,ty);
+      g2.textAlign='right';r.cells.forEach((v,k)=>{const mo=typeof v==='number';g2.font=(mo&&k===r.cells.length-1?'700 ':'500 ')+'34px Inter,Arial,sans-serif';g2.fillStyle=mo?(v>0.004?'#7CE3A1':v<-0.004?'#FFA39A':'#fff'):'#fff';g2.fillText(mo?fmt(v):v,48+nameW+cw*(k+1)-12,ty)});g2.textAlign='left';y+=rh});return y};
+  let y=520;y=head(y,'How the money added up');
+  y=table(y,['Cup','Skins','MVP','Net'],order.map(id=>({name:P(id).name||'Player',col:S.teams[+P(id).team||0].color,cells:[N[id].cup,N[id].sk,N[id].mvp,net(id)]})))+50;
+  y=head(y,'Match record');
+  y=table(y,['W-L-H','Points','Holes +/−'],order.map(id=>{const q=R[id]||{w:0,l:0,h:0,pts:0,mar:0};return{name:P(id).name||'Player',col:S.teams[+P(id).team||0].color,cells:[`${q.w}-${q.l}-${q.h}`,half(q.pts),q.mar>0?'+'+q.mar:String(q.mar)]}}))+50;
+  if(st.length){y=head(y,'Settle up')+4;g2.font='500 34px Inter,Arial,sans-serif';g2.fillStyle='#fff';st.forEach(s=>{g2.fillText(s.slice(0,48),56,y);y+=48})}
+  const out=document.createElement('canvas');out.width=W;out.height=Math.min(H,Math.max(1080,y+40));out.getContext('2d').drawImage(c,0,0);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));const file=new File([blob],'golf-trip-cup-results.png',{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:(S.name||'Golf Trip Cup')+' results'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#cupfin,#cupimg');if(!b)return;e.stopImmediatePropagation();

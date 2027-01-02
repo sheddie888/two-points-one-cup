@@ -111,7 +111,10 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 #rosterbox .rxt th{white-space:normal;font-size:12px;line-height:1.2;vertical-align:bottom;padding:6px 2px}
 #rosterbox .rxt td{white-space:nowrap;padding:8px 2px}
 #rosterbox .rxt th:first-child,#rosterbox .rxt td:first-child{width:34%;text-align:left;overflow:hidden;text-overflow:ellipsis}
-</style>
+.x2draw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#drawbox .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer}
+.x2drawres{padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;line-height:1.6;margin-bottom:10px}
+.pairbox{min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px}</style>
 <style>.cg18{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.cg18 label{display:grid;text-align:center;font-size:12px;color:var(--mute)}.cg18 input{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:16px;width:100%;padding:0;color:inherit}@media(max-width:560px){.cg18{grid-template-columns:repeat(6,minmax(0,1fr))}}</style>
 <style>#coursebox .muted{color:var(--mute);font-size:14px}#coursebox .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}#coursebox .fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}#coursebox select,#coursebox .fld input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px;width:100%;color:inherit}#coursebox details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}</style>
 <style>/* expandable sections: blue text with a +/− box so it's clear they open */
@@ -207,7 +210,7 @@ a.vm{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;margi
   <div class="chk" id="awsegs"><label><input type="checkbox" id="awF"> Front 9</label><label><input type="checkbox" id="awB"> Back 9</label><label><input type="checkbox" id="awT"> Total 18</label></div>
   <h3 class="cond">Teams for each six</h3>
   <div class="fld"><label for="start">Starting hole</label><select id="start"><option value="1">Hole 1</option><option value="10">Hole 10</option></select></div>
-  <div id="teams" style="display:grid;gap:10px;margin-top:10px"></div>
+  <div class="fld" style="margin-top:10px"><label for="pmode">Partners after the first six</label><select id="pmode"><option value="rule">By the rule: best and worst gross on the last hole partner up</option><option value="manual">Pick them myself</option></select></div><div id="drawbox"></div><div id="teams" style="display:grid;gap:10px;margin-top:10px"></div>
   <p class="muted" id="teamnote"></p>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px">
     <button class="btn" id="newround">New round (reset everything)</button>
@@ -313,6 +316,8 @@ const DEF={players:[{name:'Player 1',strokes:0},{name:'Player 2',strokes:0},{nam
 let first0=false,S=JSON.parse(JSON.stringify(DEF)),hole=1,db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,tab='play';
 /* ---- stage 2: nines, skins, history, share ---- */
 const GAME={key:'2p1c',name:'Two Points One Cup',color:'#0f4d31',logo:'logo-2p1c.png'};
+const DRAW='rot';
+const xDetail=()=>{const a=all();const c=[{l:'Points',v:a.e.pts},{l:'Points $',v:a.mm,m:1}];if(S.aw)c.push({l:'Around world',v:a.w.money,m:1});return{cols:c,lines:a.sixes.map(x=>`${nineOn()?'Set':'Six'} ${x.k+1} (holes ${segLabel(x.k)}): ${x.A.map(pname).join(' & ')} ${x.a}–${x.b} ${x.B.map(pname).join(' & ')}`)}};
 const xMoney=()=>all().tot;
 const x2NineNote=()=>'Nine holes: partners rotate every 3 holes (three sets of 3). Around the World covers just this nine.';
 /* ---------- 9-hole rounds ---------- */
@@ -366,19 +371,44 @@ function renderX2Money(){const el=document.getElementById('finbox');if(!el)retur
 async function x2LoadSaved(){try{for(let i=0;i<40&&!window.__history;i++)await new Promise(r=>setTimeout(r,500));if(!window.__history)return;const l=await window.__history.list();const me=l.find(x=>x&&x.id===histId()&&!x.deleted);window.__x2saved=me||null;renderX2Money()}catch(e){}}
 function x2Record(){const m=xMoney(),act=xActive();return{id:histId(),game:GAME.key,gameName:GAME.name,code:roundCode(),date:localISO(),course:String((S.course&&S.course.name)||'').slice(0,200),holes:nineOn()?S.nine:'18',
   players:act.map(i=>({name:pname(i),money:Math.round((m[i]||0)*100)/100}))}}
-async function x2Share(){const m=xMoney(),act=xActive().slice().sort((a,b)=>(m[b]||0)-(m[a]||0)),st=settleX(m);
-  const W=1080,H=Math.max(1080,520+act.length*110+Math.min(st.length,6)*64),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
-  g.fillStyle=GAME.color;g.fillRect(0,0,W,H);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,W,300);
-  try{const img=new Image();img.src=GAME.logo;await img.decode();g.drawImage(img,64,64,160,160)}catch(e){}
-  g.fillStyle='#fff';g.font='700 84px "Barlow Condensed",Arial Narrow,sans-serif';g.fillText(GAME.name,250,150);
-  g.font='500 40px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.85)';g.fillText([(S.course&&S.course.name)||'',new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),nineOn()?(S.nine==='front'?'Front 9':'Back 9'):''].filter(Boolean).join(' · ').slice(0,48),250,210);
-  let y=380;act.forEach((i,k)=>{g.fillStyle=k%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g.fillRect(48,y-72,W-96,100);g.fillStyle='#fff';g.font='700 56px Inter,Arial,sans-serif';g.fillText(`${k+1}. ${pname(i)}`.slice(0,22),80,y);
-    const v=m[i]||0;g.textAlign='right';g.fillStyle=v>0.004?'#7CE3A1':v<-0.004?'#FFA39A':'#fff';g.fillText(x2fmt(v),W-80,y);g.textAlign='left';y+=110});
-  if(st.length){y+=30;g.fillStyle='rgba(255,255,255,.75)';g.font='600 40px Inter,Arial,sans-serif';g.fillText('Settle up',80,y);y+=60;g.font='500 40px Inter,Arial,sans-serif';g.fillStyle='#fff';
-    st.slice(0,6).forEach(s=>{g.fillText(`${pname(s.from)} pays ${pname(s.to)} ${x2fmt(s.m).replace('+','')}`.slice(0,40),80,y);y+=64})}
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],`${GAME.key}-results.png`,{type:'image/png'});
+const x2plain=v=>String(v??'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+function x2Golf(){return xActive().map(i=>{let g=0,n=0,p=0,net=0,bir=0,par=0,f=0,fb=0,bk=0,bb=0;const k=+S.players[i].strokes||0;
+  HL().forEach(h=>{const v=S.scores[i]&&S.scores[i][h-1];if(v==null)return;const pr=+S.course.par[h-1]||4;g+=v;n++;p+=pr;net+=v-x2On(k,h);if(v<pr)bir++;else if(v===pr)par++;if(h<=9){f+=v;fb++}else{bk+=v;bb++}});
+  return{i,g,n,tp:g-p,net,ntp:net-p,bir,par,f:fb===9?f:null,b:bb===9?bk:null}})}
+/* canvas helpers */
+function x2Canvas(W,H,color){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,W,H);return{c,g}}
+function x2Table(g,y,W,heads,rows,opt={}){const x0=48,nameW=opt.nameW||300,cw=(W-96-nameW)/Math.max(1,heads.length),rh=opt.rh||62;
+  g.font='600 28px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.65)';g.textAlign='right';heads.forEach((h,k)=>g.fillText(h,x0+nameW+cw*(k+1)-12,y));g.textAlign='left';y+=20;
+  rows.forEach((r,ri)=>{g.fillStyle=ri%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g.fillRect(x0,y,W-96,rh);const ty=y+rh/2+12;
+    g.fillStyle='#fff';g.font='600 34px Inter,Arial,sans-serif';let nm=String(r.name);while(g.measureText(nm).width>nameW-24&&nm.length>3)nm=nm.slice(0,-2)+'…';g.fillText(nm,x0+16,ty);
+    g.textAlign='right';r.cells.forEach((v,k)=>{const money=typeof v==='object'&&v&&'m' in v,val=money?v.m:v;g.font=(money&&k===r.cells.length-1?'700 ':'500 ')+'34px Inter,Arial,sans-serif';
+      g.fillStyle=money?(val>0.004?'#7CE3A1':val<-0.004?'#FFA39A':'#fff'):'#fff';g.fillText(money?x2fmt(val):String(val??'·'),x0+nameW+cw*(k+1)-12,ty)});g.textAlign='left';y+=rh});
+  return y}
+function x2Head(g,y,t){g.fillStyle='#e8b93b';g.font='700 40px "Barlow Condensed",Arial Narrow,sans-serif';g.fillText(t.toUpperCase(),48,y);return y+58}
+function x2Lines(g,y,W,lines){g.font='500 30px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.9)';
+  lines.forEach(l=>{let words=String(l).split(' '),cur='';for(const w of words){const t=cur?cur+' '+w:w;if(g.measureText(t).width>W-110){g.fillText(cur,56,y);y+=42;cur=w}else cur=t}if(cur){g.fillText(cur,56,y);y+=42}});return y}
+async function x2Share(){const m=xMoney(),act=xActive().slice().sort((a,b)=>(m[b]||0)-(m[a]||0)),st=settleX(m),d=(typeof xDetail==='function'?xDetail():{cols:[],lines:[]})||{cols:[],lines:[]},sk=skinsCalc(),gf=x2Golf(),W=1080;
+  const cols=(d.cols||[]).slice();if(sk)cols.push({l:'Skins',v:sk.money,m:1});cols.push({l:'Total',v:m,m:1});
+  const lines=(d.lines||[]).map(x2plain);if(sk){const w=Object.entries(sk.wins).sort((a,b)=>b[1]-a[1]);lines.push(`Skins (${S.sk.net?'net':'gross'}, ${x2fmt(sk.per).replace('+','')} each): `+(w.length?w.map(([i,n])=>`${pname(+i)} ${n}`).join(', '):'none won'))}
+  const golfOn=gf.some(x=>x.n),full18=!nineOn()&&gf.some(x=>x.f!=null&&x.b!=null);
+  const est=130+300+act.length*70+80+act.length*62+lines.length*84+(golfOn?120+act.length*62:0)+(st.length?110+st.length*44:0)+80;
+  const {c,g}=x2Canvas(W,Math.max(1080,est),GAME.color);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,W,250);
+  try{const img=new Image();img.src=GAME.logo;await img.decode();g.drawImage(img,56,48,150,150)}catch(e){}
+  g.fillStyle='#fff';g.font='700 80px "Barlow Condensed",Arial Narrow,sans-serif';g.fillText(GAME.name,236,126);
+  g.font='500 36px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.85)';g.fillText([(S.course&&S.course.name)||'',new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),nineOn()?(S.nine==='front'?'Front 9':'Back 9'):''].filter(Boolean).join(' · ').slice(0,46),236,182);
+  let y=320;y=x2Head(g,y,'Standings');
+  y=x2Table(g,y,W,['Net'],act.map((i,k)=>({name:`${k+1}. ${pname(i)}`,cells:[{m:m[i]||0}]})),{nameW:620,rh:70})+50;
+  y=x2Head(g,y,'How the money added up');
+  y=x2Table(g,y,W,cols.map(x=>x.l),act.map(i=>({name:pname(i),cells:cols.map(x=>x.m?{m:x.v[i]||0}:x.v[i])})))+40;
+  if(lines.length)y=x2Lines(g,y,W,lines)+20;
+  if(golfOn){y+=20;y=x2Head(g,y,'The golf');const heads=full18?['Out','In','Gross','Net','Birdies']:['Gross','To par','Net','Birdies'];
+    const tp=v=>v===0?'E':v>0?'+'+v:'−'+Math.abs(v);
+    y=x2Table(g,y,W,heads,act.map(i=>{const x=gf.find(z=>z.i===i),part=x.n<HL().length?` (${x.n})`:'';return{name:pname(i),cells:full18?[x.f??'·',x.b??'·',x.n?`${x.g} ${tp(x.tp)}`:'·',x.n?x.net:'·',x.bir]:[x.n?x.g+part:'·',x.n?tp(x.tp):'·',x.n?x.net:'·',x.bir]}}),{nameW:full18?260:300})+40}
+  if(st.length){y+=10;y=x2Head(g,y,'Settle up')+4;g.font='500 34px Inter,Arial,sans-serif';g.fillStyle='#fff';st.forEach(s=>{g.fillText(`${pname(s.from)} pays ${pname(s.to)} ${x2fmt(s.m).replace('+','')}`,56,y);y+=48})}
+  const out=document.createElement('canvas');out.width=W;out.height=Math.min(c.height,Math.max(1080,y+40));out.getContext('2d').drawImage(c,0,0);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));const file=new File([blob],`${GAME.key}-results.png`,{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:GAME.name+' results'});return}}catch(e){if(e&&e.name==='AbortError')return}
-  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+  const u=URL.createObjectURL(blob),a2=document.createElement('a');a2.href=u;a2.download=file.name;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#x2fin,#x2img');if(!b)return;e.stopImmediatePropagation();
   if(b.id==='x2img'){b.textContent='Making image…';try{await x2Share()}finally{b.textContent='Share results image'}return}
   if(!canWrite){alert('Enter the scorer PIN to save this round.');return}
@@ -394,6 +424,26 @@ function x2On(k,h){k=Math.max(0,Math.round(+k||0));const si=x=>+S.course.si[x-1]
   if(nineOn()){const hl=HL(),r=1+hl.filter(x=>si(x)<si(h)||(si(x)===si(h)&&x<h)).length;return Math.floor(k/9)+(r<=k%9?1:0)}
   return Math.floor(k/18)+(si(h)<=k%18?1:0)}
 window.__x2={S:()=>S,set:f=>{f(S);changed();render()},xMoney:()=>xMoney(),skins:()=>skinsCalc(),HL:()=>HL(),on:(k,h)=>x2On(k,h),hole:()=>hole,setHole:h=>{hole=h;render()},ev:c=>eval(c)};
+/* random team draw */
+const x2rand=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const x2shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=x2rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const x2DrawHelp={rot:'Draws who partners whom on each six.',nassau:'Draws the two teams.',wolf:'Draws the tee order (who is wolf first).'};
+let x2DrawMsg='';
+const x2Rule=()=>!!(window.__pairRule&&window.__pairRule());
+function x2DrawOnce(){if(DRAW==='rot'){if(x2Rule())S.teams[0]=1+x2rand(3);else S.teams=x2shuf([1,2,3])}else if(DRAW==='nassau')S.partner=1+x2rand(3);else if(DRAW==='wolf')S.order=x2shuf(S.order.slice())}
+function x2DrawText(){const pn=i=>x2E(pname(i)),pair=(A,B)=>`<b>${A.map(pn).join(' &amp; ')}</b> vs <b>${B.map(pn).join(' &amp; ')}</b>`;
+  if(DRAW==='rot'&&x2Rule()){const p=+S.teams[0],B=[1,2,3].filter(x=>x!==p);return `${nineOn()?'Set':'Six'} 1: ${pair([0,p],B)}<br><span class="muted">After that, best and worst gross on the last hole of each six partner up.</span>`}
+  if(DRAW==='rot')return [0,1,2].map(k=>{const p=+S.teams[k],B=[1,2,3].filter(x=>x!==p);return `${nineOn()?'Set':'Six'} ${k+1}: ${pair([0,p],B)}`}).join('<br>');
+  if(DRAW==='nassau'){const p=+S.partner,B=[1,2,3].filter(x=>x!==p);return pair([0,p],B)}
+  if(DRAW==='wolf')return 'Tee order: '+S.order.map((i,k)=>`${k+1}. <b>${pn(i)}</b>`).join(' · ');return''}
+function renderX2Draw(){const el=document.getElementById('drawbox');if(!el||!DRAW)return;if(DRAW==='nassau'&&S.mode==='singles'){el.innerHTML='';return}
+  if(el.querySelector('#x2draw')&&el.dataset.busy)return;
+  el.innerHTML=`<div class="x2draw"><button class="btn" type="button" id="x2draw" ${canWrite?'':'disabled'}>🎲 Random draw</button><span class="muted">${DRAW==='rot'&&x2Rule()?'Draws the partners for the first six.':x2DrawHelp[DRAW]}</span></div>${x2DrawMsg?`<div class="x2drawres">${x2DrawMsg}</div>`:''}`}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#x2draw');if(!b)return;e.stopImmediatePropagation();if(!canWrite)return;
+  const any=S.scores.some(r=>r.some(v=>v!=null));if(any&&!confirm('Scores are already entered. Redraw the teams anyway? Holes already played will be rescored with the new teams.'))return;
+  const box=document.getElementById('drawbox');box.dataset.busy='1';b.disabled=true;
+  for(let i=0;i<10;i++){x2DrawOnce();x2DrawMsg=`<span style="opacity:.55">${x2DrawText()}</span>`;const r=box.querySelector('.x2drawres');if(r)r.innerHTML=x2DrawMsg;else box.insertAdjacentHTML('beforeend',`<div class="x2drawres">${x2DrawMsg}</div>`);await new Promise(z=>setTimeout(z,70+i*12))}
+  x2DrawOnce();x2DrawMsg='Drawn: '+x2DrawText();delete box.dataset.busy;changed();render()},true);
 
 
 try{hole=+localStorage.getItem('h2p1c')||1}catch(e){}
@@ -407,7 +457,32 @@ const order=()=>{if(S.nine==='front')return F9.slice();if(S.nine==='back')return
 const segOf=h=>Math.floor(order().indexOf(h)/SL());
 const segHoles=k=>order().slice(k*SL(),k*SL()+SL());
 const segLabel=k=>{const hs=segHoles(k);return hs[0]+'–'+hs[hs.length-1]};
-const teamsFor=k=>{const p=S.teams[k]||1,A=[0,p],B=[1,2,3].filter(x=>x!==p);return[A,B]};
+/* Pairings: the first six is drawn (or picked). Each later six: the best and worst gross on the
+   last hole of the previous six are partners. A tie for best (or worst) looks back one hole at a time
+   among the tied players; if best and worst already partnered, look further back. */
+const pn0=i=>esc(S.players[i].name||('Player '+(i+1)));
+function pairRule(hs,used){const all=[0,1,2,3],g=(i,h)=>S.scores[i][h-1];let b=null,w=null,hb=null,hw=null;
+  for(const h of hs){
+    const bPool=all.filter(i=>i!==w),wPool=all.filter(i=>i!==b);let nb=null,nw=null;
+    if(b==null){const m=Math.min(...bPool.map(i=>g(i,h))),c=bPool.filter(i=>g(i,h)===m);if(c.length===1)nb=c[0]}
+    if(w==null){const m=Math.max(...wPool.map(i=>g(i,h))),c=wPool.filter(i=>g(i,h)===m);if(c.length===1)nw=c[0]}
+    if(nb!=null&&nb!==w){b=nb;hb=h}if(nw!=null&&nw!==b){w=nw;hw=h}
+    if(b!=null&&w!=null){const p=b===0?w:w===0?b:[1,2,3].find(x=>x!==b&&x!==w);if(!used.includes(p))return{p,b,w,hb,hw};b=w=hb=hw=null}}
+  return null}
+function effT(){const t0=+S.teams[0]||1;
+  if(S.pairMode==='manual')return{t:S.teams.map(x=>+x||1),known:[1,1,1],why:['','','']};
+  const t=[t0,null,null],known=[true,false,false],why=['','',''],used=[t0],O=order();
+  for(let k=1;k<3;k++){const prev=segHoles(k-1),last=prev[prev.length-1],upto=O.slice(0,O.indexOf(last)+1);
+    if(!upto.every(h=>S.scores.every(r=>r[h-1]!=null))){why[k]=`Set after hole ${last}`;break}
+    if(k===2){const p=[1,2,3].find(x=>!used.includes(x));t[2]=p;known[2]=true;why[2]='The one pairing left, so everyone partners everyone once';break}
+    const r=pairRule(upto.slice().reverse(),used);
+    if(r){t[k]=r.p;known[k]=true;used.push(r.p);const gs=(i,h)=>S.scores[i][h-1];
+      why[k]=`Best gross: ${pn0(r.b)} (${gs(r.b,r.hb)} on ${r.hb})${r.hb!==last?` (looked back from ${last})`:''} · worst gross: ${pn0(r.w)} (${gs(r.w,r.hw)} on ${r.hw})${r.hw!==last?` (looked back from ${last})`:''}`}
+    else{const p=used.includes(+S.teams[k])?[1,2,3].find(x=>!used.includes(x)):+S.teams[k]||[1,2,3].find(x=>!used.includes(x));t[k]=p;known[k]=true;used.push(p);why[k]='Tied all the way back, so this uses the Setup pick'}}
+  for(let k=1;k<3;k++)if(t[k]==null){t[k]=[1,2,3].find(x=>!t.includes(x));}
+  return{t,known,why}}
+window.__pairRule=()=>S.pairMode!=='manual';
+const teamsFor=k=>{const p=effT().t[k]||1,A=[0,p],B=[1,2,3].filter(x=>x!==p);return[A,B]};
 const pairName=k=>{const[A,B]=teamsFor(k);return A.map(nm).join(' & ')+' vs '+B.map(nm).join(' & ')};
 /* strokes */
 const clampS=v=>Math.max(0,Math.min(54,Math.round(+v||0)));
@@ -480,7 +555,7 @@ function all(){const e=engine(),w=S.aw?aw():{money:[0,0,0,0],rows:[],segs:[]},rp
   const sixes=[0,1,2].map(k=>{const[A,B]=teamsFor(k);let a=0,b=0,n=0;segHoles(k).forEach(h=>{const r=e.res[h];if(r&&r.hp){a+=r.hp[A[0]];b+=r.hp[B[0]];n++}});return{k,A,B,a,b,n}});
   const mm=[0,0,0,0];sixes.forEach(x=>{const d=(x.a-x.b)*rp;x.A.forEach(i=>mm[i]+=d);x.B.forEach(i=>mm[i]-=d)}),tot=addSkins(mm.map((v,i)=>v+w.money[i]));return{e,w,mm,tot,sixes}}
 /* render */
-function render(){renderCourse();try{renderRoster()}catch(e){}try{fixHole();renderX2Setup();renderX2Money()}catch(e){console.error(e)}try{renderGhinApp()}catch(e){}
+function render(){renderCourse();try{renderRoster()}catch(e){}try{fixHole();renderX2Setup();renderX2Money();renderX2Draw()}catch(e){console.error(e)}try{renderGhinApp()}catch(e){}
   const {e,w,mm,tot,sixes}=all();
   $('#stand').innerHTML=[0,1,2,3].map(i=>`<div class="pc"><div class="n cond">${nm(i)}</div><div class="pts cond">${e.pts[i]}</div><div class="usd cond" style="color:${tot[i]>0.004?'var(--up)':tot[i]<-0.004?'var(--dn)':'inherit'}">${fmt(tot[i])}</div><div class="meta">${S.aw?`points ${fmt(mm[i])} · AW ${fmt(w.money[i])}`:'points'}</div></div>`).join('');
   const thru=order().filter(h=>e.res[h]&&e.res[h].hp).length,nxt=e.stop||null,k=nxt?segOf(nxt):2;
@@ -519,7 +594,7 @@ function renderCard(e,sixes,w){
   let b='',sum=[0,0,0,0];
   order().forEach((h,idx)=>{
     const k=Math.floor(idx/SL());
-    if(idx%SL()===0){const[A,B]=teamsFor(k);b+=`<tr class="seg"><td colspan="11">${nineOn()?'Set':'Six'} ${k+1}, holes ${segLabel(k)}: <span style="color:var(--ta)">${A.map(nm).join(' & ')}</span> vs <span style="color:var(--tb)">${B.map(nm).join(' & ')}</span></td></tr>`}
+    if(idx%SL()===0){const[A,B]=teamsFor(k);b+=`<tr class="seg"><td colspan="11">${nineOn()?'Set':'Six'} ${k+1}, holes ${segLabel(k)}: ${effT().known[k]?`<span style="color:var(--ta)">${A.map(nm).join(' & ')}</span> vs <span style="color:var(--tb)">${B.map(nm).join(' & ')}</span>`:'partners set after the previous six'}</td></tr>`}
     const r=e.res[h]||{},[A]=teamsFor(k);
     b+=`<tr><td class="h">${h}</td><td>${S.course.par[h-1]}</td>${P4.map(i=>{const g=S.scores[i][h-1],v=r.hp?r.hp[i]:null;if(v!=null)sum[i]+=v;
       return `<td class="ps" style="color:${A.includes(i)?'var(--ta)':'var(--tb)'}">${g==null?'·':g}${'<span class="dot"></span>'.repeat(onHole(am[i],h))}</td><td class="${v<0?'neg':v>0?'pos':''}">${v==null?'':v}</td>`}).join('')}<td>${r.hp&&r.carryOut?r.carryOut:''}</td></tr>`;
@@ -562,8 +637,9 @@ function renderSetup(){
   $('#rp').value=S.ratePoint;$('#ra').value=S.rateAW;
   $('#bird').checked=!!S.bird;$('#third').checked=!!S.third;$('#carry').value=S.carry;$('#aw').checked=!!S.aw;
   ['awF','awB','awT'].forEach(k=>{$('#'+k).checked=!!S[k];$('#'+k).disabled=!S.aw});$('#start').value=String(S.start);
-  $('#teams').innerHTML=[0,1,2].map(k=>`<div class="fld"><label for="t${k}">Six ${k+1}: holes ${segLabel(k)}</label><select id="t${k}" data-t="${k}">${[1,2,3].map(p=>{const B=[1,2,3].filter(x=>x!==p);return `<option value="${p}" ${+S.teams[k]===p?'selected':''}>${nm(0)} & ${nm(p)} vs ${nm(B[0])} & ${nm(B[1])}</option>`}).join('')}</select></div>`).join('');
-  const u=new Set(S.teams.map(Number));$('#teamnote').textContent=u.size===3?'Everyone partners with everyone once.':'Heads up: someone partners the same player twice, so not everyone teams with everyone.';
+  $('#pmode').value=S.pairMode==='manual'?'manual':'rule';const ET=effT(),rule=S.pairMode!=='manual';
+  $('#teams').innerHTML=[0,1,2].map(k=>rule&&k>0?`<div class="fld"><label>${nineOn()?'Set':'Six'} ${k+1}: holes ${segLabel(k)}</label><div class="pairbox">${ET.known[k]?`<b>${pairName(k)}</b><div class="muted">${ET.why[k]}</div>`:`<span class="muted">${ET.why[k]||'Set by the rule once the previous six is done'}: best and worst gross on that hole partner up.</span>`}</div></div>`:`<div class="fld"><label for="t${k}">${nineOn()?'Set':'Six'} ${k+1}: holes ${segLabel(k)}</label><select id="t${k}" data-t="${k}">${[1,2,3].map(p=>{const B=[1,2,3].filter(x=>x!==p);return `<option value="${p}" ${+S.teams[k]===p?'selected':''}>${nm(0)} & ${nm(p)} vs ${nm(B[0])} & ${nm(B[1])}</option>`}).join('')}</select></div>`).join('');
+  const u=new Set(ET.t);$('#teamnote').textContent=rule?'Draw or pick the first pairing. After each six, the best and worst gross on its last hole become partners (a tie looks back a hole for the best, or worst, of the rest), and the last six is the pairing that\'s left.':u.size===3?'Everyone partners with everyone once.':'Heads up: someone partners the same player twice, so not everyone teams with everyone.';
   if(ae&&$('#'+ae)&&tab==='setup')try{$('#'+ae).focus()}catch(e){}
 }
 function renderRules(){
@@ -572,7 +648,8 @@ function renderRules(){
   const np=S.third?'three':'two';
   $('#rules').innerHTML=`<h3 class="cond">The game</h3>`+li([
     'Four players, two teams of two. Partners rotate every six holes, so by the end everyone has partnered everyone once.',
-    `Teams this round: ${[0,1,2].map(k=>`holes ${segLabel(k)}: ${pairName(k)}`).join('; ')}.`,
+    S.pairMode!=='manual'?'Partners: the first six is drawn (the 🎲 Random draw in Setup) or picked. For the next six, the best gross and the worst gross on the last hole of the six just finished become partners. If two or more tie for best, look at the hole before for the best of everyone except the player already locked in as worst (and the same for a tie for worst), going back a hole at a time until it is settled. If best and worst already partnered earlier, keep going back. The last six is the one pairing left, so everyone partners everyone once.':'',
+    `Teams this round: ${[0,1,2].map(k=>`holes ${segLabel(k)}: ${effT().known[k]?pairName(k):'set after the previous six'}`).join('; ')}.`,
     'Enter gross scores. Strokes come from GHIN, off the low man (the low man is 0), and fall on the hardest holes first by the course card\'s stroke index.',
     `Match play strokes: ${[0,1,2,3].map(i=>`${nm(i)} ${am[i]}`).join(', ')}.`])+
   `<h3 class="cond">Points every hole</h3>`+li([
@@ -639,6 +716,7 @@ document.addEventListener('change',e=>{
     case 'aw':S.aw=t.checked;break;
     case 'awF':case 'awB':case 'awT':S[t.id]=t.checked;break;
     case 'start':S.start=+t.value;hole=S.start;break;
+    case 'pmode':if(t.value==='manual'&&S.pairMode!=='manual')S.teams=effT().t.slice();S.pairMode=t.value==='manual'?'manual':'rule';break;
     default:return}
   changed();render();
 });
