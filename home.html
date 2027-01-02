@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Golf Games</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Golf Games">
+<link rel="icon" href="logo-cup.png">
+<link rel="apple-touch-icon" href="logo-cup.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1712);--ink:light-dark(#10261d,#e6f0ea);--mute:light-dark(#566a60,#9fb3a9);--line:light-dark(#dde5e0,#22362c);--panel:light-dark(#f2f6f3,#13241b);--up:light-dark(#0f7a3d,#4fd08a);--dn:light-dark(#c92a2a,#ff6b6b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 40px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.2px}
+h1{font-size:40px;margin:8px 0 2px}h2{font-size:28px;margin:28px 0 8px}
+.sub{color:var(--mute);margin:0 0 16px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.game{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;text-align:center;min-height:44px}
+.game img{width:72px;height:72px}
+.game b{font-size:22px;line-height:1.1}.game span{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px;min-width:140px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.pl{cursor:pointer}tr.pl td:first-child::before{content:"+";display:inline-block;width:18px;height:18px;line-height:16px;text-align:center;margin-right:8px;border:1px solid var(--line);border-radius:4px;color:#1f6feb;font-weight:700;font-size:14px}
+tr.pl.open td:first-child::before{content:"−"}
+tr.br td{color:var(--mute);font-size:14px;padding-top:4px;padding-bottom:4px}tr.br td:first-child{padding-left:34px}
+.pos{color:var(--up);font-weight:700}.neg{color:var(--dn);font-weight:700}
+.muted{color:var(--mute);font-size:14px}
+.rd{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.rd .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rd .nm{font-weight:700}.rd .who{font-size:14px;margin-top:4px}
+.rd .act{display:flex;gap:8px;margin-top:8px}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+</style>
+</head>
+<body>
+<main>
+<h1 class="cond">Golf Games</h1>
+<p class="sub">Pick a game, or check the season standings.</p>
+<div class="games">
+  <a class="game" href="index.html"><img src="logo-2p1c.png" alt=""><b class="cond">Two Points One Cup</b><span>4 players · rotating partners</span></a>
+  <a class="game" href="531.html"><img src="logo-531.png" alt=""><b class="cond">5-3-1</b><span>3 players · points a hole</span></a>
+  <a class="game" href="wolf.html"><img src="logo-wolf.png" alt=""><b class="cond">Wolf</b><span>4 to 6 players</span></a>
+  <a class="game" href="nassau.html"><img src="logo-nassau.png" alt=""><b class="cond">Nassau</b><span>1 v 1 or 2 v 2 · presses</span></a>
+  <a class="game" href="ryder.html"><img src="logo-cup.png" alt=""><b class="cond">Golf Trip Cup</b><span>team trip · Ryder Cup style</span></a>
+</div>
+
+<h2 class="cond">Season standings</h2>
+<div class="row">
+  <div class="fld"><label for="yr">Season</label><select id="yr"></select></div>
+  <div class="fld"><label for="gm">Game</label><select id="gm"><option value="">All games</option><option value="2p1c">Two Points One Cup</option><option value="531">5-3-1</option><option value="wolf">Wolf</option><option value="nassau">Nassau</option><option value="cup">Golf Trip Cup</option></select></div>
+</div>
+<div class="scroll"><table id="ledger"></table></div>
+<p class="muted" id="lnote">Loading…</p>
+
+<h2 class="cond">Recent rounds</h2>
+<div id="rounds"></div>
+<p class="muted">A round shows up here after someone taps <b>Finish round &amp; save to history</b> on its Money tab. Tap Remove to take a practice round or a mistake out of the standings.</p>
+</main>
+<script src="config.js"></script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getFirestore,collection,getDocs,doc,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+const GN={'2p1c':'Two Points One Cup','531':'5-3-1',wolf:'Wolf',nassau:'Nassau',cup:'Golf Trip Cup'};
+const PAGE={'2p1c':'index.html','531':'531.html',wolf:'wolf.html',nassau:'nassau.html',cup:'ryder.html'};
+const key=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+let fs=null,H=[],open={};
+try{const cfg=window.FIREBASE_CONFIG;if(cfg&&cfg.projectId)fs=getFirestore(initializeApp(cfg))}catch(e){}
+const yearOf=h=>String(h.date||'').slice(0,4)||String(new Date(h.saved||Date.now()).getFullYear());
+function fillYears(){const now=String(new Date().getFullYear()),ys=[...new Set([now,...H.map(yearOf)])].sort().reverse(),cur=$('#yr').value||now;
+  $('#yr').innerHTML=ys.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('')+`<option value="all"${cur==='all'?' selected':''}>All time</option>`}
+function view(){const y=$('#yr').value,g=$('#gm').value;return H.filter(h=>(y==='all'||yearOf(h)===y)&&(!g||h.game===g))}
+function renderLedger(){const L=view(),P={};
+  L.forEach(h=>(h.players||[]).forEach(p=>{const k=key(p.name);if(!k)return;const o=P[k]||(P[k]={name:p.name,n:0,net:0,won:0,g:{}});o.n++;o.net+=+p.money||0;if((+p.money||0)>0.004)o.won++;
+    const gg=o.g[h.game]||(o.g[h.game]={n:0,net:0});gg.n++;gg.net+=+p.money||0}));
+  const rows=Object.entries(P).sort((a,b)=>b[1].net-a[1].net);
+  if(!rows.length){$('#ledger').innerHTML='';$('#lnote').textContent=fs?'No finished rounds for this season yet.':'Can\'t reach the database. Check your connection (and config.js).';return}
+  $('#ledger').innerHTML=`<thead><tr><th>Player</th><th title="Rounds played">Rds</th><th title="Rounds finished up money">Up</th><th>Net</th><th title="Average per round">Avg</th></tr></thead><tbody>${rows.map(([k,o],i)=>`<tr class="pl${open[k]?' open':''}" data-k="${esc(k)}"><td>${i+1}. ${esc(o.name)}</td><td>${o.n}</td><td>${o.won}</td><td class="${cls(o.net)}">${fmt(o.net)}</td><td>${fmt(o.net/o.n)}</td></tr>${open[k]?Object.entries(o.g).sort((a,b)=>b[1].net-a[1].net).map(([gk,x])=>`<tr class="br"><td>${esc(GN[gk]||gk)}</td><td>${x.n}</td><td></td><td class="${cls(x.net)}">${fmt(x.net)}</td><td>${fmt(x.net/x.n)}</td></tr>`).join(''):''}`).join('')}</tbody>`;
+  $('#lnote').textContent=`${L.length} round${L.length===1?'':'s'} counted. Players are matched by name, so keep names the same from round to round (the roster helps). Rds = rounds, Up = rounds finished ahead, Avg = per round. Tap a player to see each game.`}
+function renderRounds(){const L=view().slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.saved||0)-(a.saved||0)).slice(0,40);
+  $('#rounds').innerHTML=L.length?L.map(h=>{const ps=(h.players||[]).slice().sort((a,b)=>b.money-a.money);const d=h.date?new Date(h.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+    return `<div class="rd"><div class="top"><span class="nm">${esc(h.game==='cup'?h.gameName:GN[h.game]||h.gameName||h.game)}${h.holes&&h.holes!=='18'&&h.game!=='cup'?` <span class="muted">(${h.holes==='front'?'front 9':h.holes==='back'?'back 9':esc(h.holes)})</span>`:''}</span><span class="muted">${esc(d)}</span></div>
+      ${h.course?`<div class="muted">${esc(h.course)}</div>`:''}<div class="who">${ps.map(p=>`${esc(p.name)} <span class="${cls(p.money)}">${fmt(p.money)}</span>`).join(' · ')}</div>
+      <div class="act">${PAGE[h.game]&&h.code?`<a class="btn" href="${PAGE[h.game]}?r=${encodeURIComponent(h.code)}">Open</a>`:''}<button class="btn warn" type="button" data-del="${esc(h.id)}">Remove</button></div></div>`}).join(''):'<p class="muted">No rounds yet.</p>'}
+function render(){fillYears();renderLedger();renderRounds()}
+async function load(){if(!fs){render();return}
+  try{const q=await getDocs(collection(fs,'history'));H=q.docs.map(d=>d.data()).filter(h=>h&&!h.deleted&&Array.isArray(h.players))}catch(e){$('#lnote').textContent='Couldn\'t load the history: '+e.message}
+  render()}
+document.addEventListener('change',e=>{if(e.target.id==='yr'||e.target.id==='gm'){renderLedger();renderRounds()}});
+document.addEventListener('click',async e=>{const tr=e.target.closest('tr.pl');if(tr){const k=tr.dataset.k;open[k]=!open[k];renderLedger();return}
+  const b=e.target.closest('[data-del]');if(!b)return;const h=H.find(x=>x.id===b.dataset.del);if(!h||!fs)return;
+  if(!confirm(`Remove this ${GN[h.game]||'round'} from the history and standings?`))return;
+  b.textContent='Removing…';try{await setDoc(doc(fs,'history',h.id),{deleted:true,saved:Date.now()},{merge:true});H=H.filter(x=>x!==h);render()}catch(err){b.textContent='Remove';alert('Couldn\'t remove: '+err.message)}});
+load();
+</script>
+</body>
+</html>

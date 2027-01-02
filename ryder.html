@@ -133,6 +133,12 @@ details>summary:hover{text-decoration:underline}
 .gh{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}.ghh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.ghh .btn{flex:none;width:90px;justify-content:center}
 table.ghs{border-collapse:collapse;width:100%;min-width:340px}.ghs th,.ghs td{padding:4px 2px;text-align:center;font-size:14px;border-bottom:1px solid var(--line)}.ghs th{color:var(--mute);font-weight:600}.ghs .gl{text-align:left;color:var(--mute)}
 .clr{position:relative;flex:1;min-width:0;display:block}.clrx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;font-size:24px;line-height:1;color:var(--mute);cursor:pointer;padding:0}.clrx:hover{background:rgba(127,127,127,.15)}
+/* roster, strokes and Venmo */
+.rxhead,.rxrow{display:grid;grid-template-columns:minmax(0,1.6fr) 84px minmax(0,1fr);gap:6px;align-items:center}.rxhead{font-size:13px;color:var(--mute);margin-bottom:4px}.rxrow{margin-bottom:6px}
+.rxrow select,.rxrow input,#rosterbox .fld input,#rosterbox .fld select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:16px;width:100%;color:inherit}
+.rxh{margin:16px 0 6px;font-size:16px}table.rxt{border-collapse:collapse;width:100%}.rxt th,.rxt td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center;font-size:15px}.rxt th{color:var(--mute);font-weight:600}
+.rxm{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+a.vm{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;margin:4px 0 4px 6px;border-radius:999px;background:#008cff;color:#fff;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}a.vm:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -171,7 +177,7 @@ window.__fbReady=new Promise(r=>{window.__fbResolve=r;setTimeout(r,10000)});
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,setDoc,getDoc,onSnapshot,runTransaction,collection,getDocs} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,setDoc,getDoc,onSnapshot,runTransaction,collection,getDocs,addDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $=s=>document.querySelector(s);
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const mkCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>ALPH[b%ALPH.length]).join('');
@@ -188,11 +194,21 @@ function diff(a,b,path=[],out=[]){
   if(JSON.stringify(a)!==JSON.stringify(b))out.push([path,b===undefined?null:b]);return out}
 function applyDiff(t,changes){const r=JSON.parse(JSON.stringify(t));for(const [p,v] of changes){if(!p.length)return JSON.parse(JSON.stringify(v));let o=r;for(let i=0;i<p.length-1;i++){if(!isObj(o[p[i]]))o[p[i]]=typeof p[i+1]==='number'?[]:{};o=o[p[i]]}o[p[p.length-1]]=v}return r}
 let fs=null;
-try{fs=getFirestore(initializeApp(window.FIREBASE_CONFIG))}catch(e){console.log('Firebase setup error',e)}
+/* keep a copy on the phone so scoring works with no signal and syncs when it's back */
+try{const app=initializeApp(window.FIREBASE_CONFIG);try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=getFirestore(app)}}catch(e){console.log('Firebase setup error',e)}
 /* shared course list for every game */
 window.__courses={list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'courses'));return q.docs.map(d=>d.data())},
   put:async c=>{if(!fs)throw new Error('offline');const id=c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';const x={name:c.name,par:c.par,si:c.si,deleted:false,updated:Date.now()};if(c.tees&&c.tees.length)x.tees=c.tees;await setDoc(doc(fs,'courses',id),x,{merge:true})},
   del:async name=>{if(!fs)throw new Error('offline');const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'course';await setDoc(doc(fs,'courses',id),{name,deleted:true,updated:Date.now()},{merge:true})}};
+/* shared player roster and round history */
+const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'x';
+const quick=p=>Promise.race([p,new Promise(r=>setTimeout(r,4000))]);  /* offline writes are queued; don't wait for the server */
+window.__players={list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'players'));return q.docs.map(d=>d.data())},
+  put:async p=>{if(!fs)throw new Error('offline');await quick(setDoc(doc(fs,'players',slug(p.name)),{name:p.name,idx:p.idx??null,venmo:p.venmo||'',deleted:false,updated:Date.now()},{merge:true}))},
+  del:async name=>{if(!fs)throw new Error('offline');await quick(setDoc(doc(fs,'players',slug(name)),{name,deleted:true,updated:Date.now()},{merge:true}))}};
+window.__history={add:async h=>{if(!fs)throw new Error('offline');await quick(setDoc(doc(fs,'history',h.id),Object.assign({},h,{saved:Date.now()})))},
+  list:async()=>{if(!fs)return[];const q=await getDocs(collection(fs,'history'));return q.docs.map(d=>d.data())},
+  del:async id=>{if(!fs)throw new Error('offline');await quick(setDoc(doc(fs,'history',id),{deleted:true,saved:Date.now()},{merge:true}))}};
 const url=new URL(location.href);
 let code=(url.searchParams.get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function go(c){url.searchParams.set('r',c);url.searchParams.delete('pick');location.href=url.toString()}
@@ -227,8 +243,9 @@ async function boot(){
       /* base = the copy this phone's screen was built from; server = the newest copy seen. A save sends only base→screen changes. */
       set:async data=>{if(!unlocked){const e=new Error('locked');e.code='permission-denied';throw e}
         const mine=JSON.parse(JSON.stringify(data));const changes=diff(base||window.__DEF||{},mine);let next=null;
-        await runTransaction(fs,async tx=>{const cur=await tx.get(ref);let st=null;try{const cd=cur.exists()?cur.data():{};st=cd.state?JSON.parse(cd.state):(Array.isArray(cd.players)?cd:null)}catch(e){}
-          next=st?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})});
+        const offlineSave=()=>{next=server?applyDiff(server,changes):mine;setDoc(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true}).catch(()=>{})};
+        if(navigator.onLine===false)offlineSave();else try{await Promise.race([runTransaction(fs,async tx=>{const cur=await tx.get(ref);let st=null;try{const cd=cur.exists()?cur.data():{};st=cd.state?JSON.parse(cd.state):(Array.isArray(cd.players)?cd:null)}catch(e){}
+          next=st?applyDiff(st,changes):mine;tx.set(ref,{state:JSON.stringify(next),saved:Date.now()},{merge:true})}),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),8000))])}catch(e){if(e&&e.code==='permission-denied')throw e;offlineSave()}
         base=mine;if(next)server=next;setTimeout(()=>{if(lastCb&&server&&!window.__pend){base=server;lastCb(wrap(server))}},400)},
       onSnapshot:(cb,err)=>{lastCb=cb;return onSnapshot(ref,s=>{let st=null;try{const d=s.data()||{};st=d.state?JSON.parse(d.state):(Array.isArray(d.players)?d:null)}catch(e){}
         server=st;if(!window.__pend)base=st;window.__loaded=true;cb(wrap(st))},err)}})}
@@ -260,6 +277,7 @@ const mkRound=n=>({id:uid(),name:'Round '+n,course:{name:'',tee:'',rating:72,slo
 const DEF={name:'Golf Trip Cup',sub:'',teams:[{name:'Team A',color:TCOL[0]},{name:'Team B',color:TCOL[1]}],players:[],rounds:[],apart:[],together:[],money:{cup:0,skins:0,mvp:0,shares:'100'},scores:{},org:null,locked:false};
 const TABS=['board','play','cards','money','setup','rules'];
 let S=clone(DEF),tab='setup',pr=0,pg=0,hole=1,cr=0,cgi=0;
+window.__x2={S:()=>S,ev:c=>eval(c)};
 let db=null,pend=false,busy=false,again=false,timer=null,canWrite=true,first0=false,orgOK=true;const openR={};
 try{const v=JSON.parse(lsg('cup-view-'+CODE)||'{}');pr=v.pr||0;pg=v.pg||0;hole=v.hole||1}catch(e){}
 const keepView=()=>lss('cup-view-'+CODE,JSON.stringify({pr,pg,hole}));
@@ -332,6 +350,24 @@ function renderGhin(list,course,tee,note){const el=document.getElementById('ghin
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ghcopy]');if(!b)return;e.stopImmediatePropagation();const t=ghLast[+b.dataset.ghcopy]||'';
   const ok=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1500)};try{navigator.clipboard.writeText(t).then(ok,()=>{prompt('Copy these scores:',t)})}catch(x){prompt('Copy these scores:',t)}},true);
 document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-clear]');if(!x)return;e.preventDefault();e.stopImmediatePropagation();const i=document.querySelector(x.getAttribute('data-clear'));if(i){i.value='';i.focus()}},true);
+/* ---------- roster: shared player list (name, handicap index, Venmo) ---------- */
+const rxLS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rxE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rxKey=n=>String(n||'').trim().toLowerCase();
+let ROSTER=rxLS.get('golf-roster')||[];
+const rosterList=()=>ROSTER.filter(p=>p&&p.name&&!p.deleted).sort((a,b)=>a.name.localeCompare(b.name));
+const rxFind=n=>rosterList().find(p=>rxKey(p.name)===rxKey(n));
+async function loadRoster(after){try{await (window.__fbReady||Promise.resolve());if(!window.__players)return;const l=await window.__players.list();if(Array.isArray(l)){ROSTER=l.filter(p=>p&&p.name);rxLS.set('golf-roster',ROSTER);after&&after()}}catch(e){}}
+const rxIdx=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace('+','-'));return isFinite(n)?Math.max(-10,Math.min(54,n)):null};
+async function saveRosterPlayer(p){const x={name:String(p.name).trim().slice(0,20),idx:rxIdx(p.idx),venmo:String(p.venmo||'').trim().replace(/^@/,'').slice(0,40)};if(!x.name)return false;
+  const i=ROSTER.findIndex(y=>rxKey(y.name)===rxKey(x.name));if(i>=0)ROSTER[i]=Object.assign({},ROSTER[i],x,{deleted:false});else ROSTER.push(x);rxLS.set('golf-roster',ROSTER);
+  if(!window.__players)return false;try{await window.__players.put(x);return true}catch(e){return false}}
+async function deleteRosterPlayer(name){const k=rxKey(name),i=ROSTER.findIndex(y=>rxKey(y.name)===k);if(i>=0)ROSTER[i]=Object.assign({},ROSTER[i],{deleted:true});rxLS.set('golf-roster',ROSTER);
+  if(!window.__players)return false;try{await window.__players.del(name);return true}catch(e){return false}}
+
+const vmNoteR=()=>encodeURIComponent(((S.name||'Golf trip')+', '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})).slice(0,80));
+function vBtnR(from,to,amt){const p=P(to),h=p&&p.venmo;if(!h||!(amt>0.004))return'';return ` <a class="vm" href="https://venmo.com/${encodeURIComponent(h)}?txn=pay&amount=${(Math.round(amt*100)/100).toFixed(2)}&note=${vmNoteR()}" target="_blank" rel="noopener">Pay ${esc(p.name||'')} on Venmo</a>`}
+let rxOpenR=false;document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='rxmanR')rxOpenR=e.target.open},true);
 /* ---------- lookups ---------- */
 const P=id=>S.players.find(p=>p.id===id);
 const nm=id=>{const p=P(id);return p?esc(p.name||'Player'):'—'};
@@ -341,9 +377,15 @@ const tn=t=>esc((S.teams[t]&&S.teams[t].name)||('Team '+'AB'[t]));
 const nmc=id=>`<span style="color:${col(tm(id))};font-weight:700">${nm(id)}</span>`;
 const sideNm=ids=>ids.filter(Boolean).map(nmc).join(' &amp; ')||'—';
 const parTot=r=>r.course.par.reduce((a,b)=>a+(+b||0),0);
-const CH=(r,id)=>{const o=r.hc&&r.hc[id];if(o!=null&&o!=='')return Math.round(+o);const p=P(id);if(!p||p.idx==null||p.idx==='')return 0;const pt=parTot(r);return Math.round((+p.idx)*((+r.course.slope)||113)/113+(((+r.course.rating)||pt)-pt))};
-const onHole=(k,h,r)=>{if(!k||k<0)return 0;const si=+r.course.si[h-1]||h;return Math.floor(k/18)+(si<=k%18?1:0)};
-const ord=r=>+r.start===10?O10:O18;
+/* USGA Rule 6.2: course handicap is shown rounded, but allowances go on the unrounded value, then round (.5 up) */
+const whsRound=v=>Math.floor(v+0.5+1e-9);
+const CHu=(r,id)=>{const o=r.hc&&r.hc[id];if(o!=null&&o!=='')return +o;const p=P(id);if(!p||p.idx==null||p.idx==='')return 0;const pt=parTot(r);return ((+p.idx)*((+r.course.slope)||113)/113+(((+r.course.rating)||pt)-pt))*(r.nine?0.5:1)};
+const CH=(r,id)=>whsRound(CHu(r,id));
+const F9R=[1,2,3,4,5,6,7,8,9],B9R=[10,11,12,13,14,15,16,17,18];
+const ord=r=>r.nine==='front'?F9R:r.nine==='back'?B9R:+r.start===10?O10:O18;
+const onHole=(k,h,r)=>{if(!k||k<0)return 0;const si=x=>+r.course.si[x-1]||x;
+  if(r.nine){const O=ord(r),rk=1+O.filter(x=>si(x)<si(h)||(si(x)===si(h)&&x<h)).length;return Math.floor(k/9)+(rk<=k%9?1:0)}
+  return Math.floor(k/18)+(si(h)<=k%18?1:0)};
 const g=(k,h)=>{const a=S.scores[k];return a?a[h-1]:null};
 const tkey=(r,m,s)=>r.id+'|'+m.id+'|'+s,ikey=(r,id)=>r.id+'|'+id;
 const mtype=(r,m)=>m.a.length===1&&m.b.length===1?'singles':(r.format==='singles'?'fourball':r.format);
@@ -356,9 +398,9 @@ const canScore=()=>canWrite&&!S.locked;
 
 /* ---------- match engine ---------- */
 function mst(r,m){const t=mtype(r,m);
-  if(isTeamT(t)){const th=ids=>{const c=ids.map(id=>CH(r,id)).sort((x,y)=>x-y);return t==='foursomes'?Math.round((c[0]+(c[1]||0))*(+r.allow||0)/100):Math.round(c[0]*(+r.allow||0)/100+(c.length>1?c[1]*(+r.allow2||0)/100:0))};
+  if(isTeamT(t)){const th=ids=>{const c=ids.map(id=>CHu(r,id)).sort((x,y)=>x-y);return t==='foursomes'?whsRound((c[0]+(c[1]||0))*(+r.allow||0)/100):whsRound(c[0]*(+r.allow||0)/100+(c.length>1?c[1]*(+r.allow2||0)/100:0))};
     const a=th(m.a),b=th(m.b),lo=Math.min(a,b);return{t,ta:a-lo,tb:b-lo}}
-  const al=(t==='singles'&&r.format!=='singles'?100:(+r.allow||0))/100,ph=id=>Math.round(CH(r,id)*al),lo=Math.min(...[...m.a,...m.b].map(ph));
+  const al=(t==='singles'&&r.format!=='singles'?100:(+r.allow||0))/100,ph=id=>whsRound(CHu(r,id)*al),lo=Math.min(...[...m.a,...m.b].map(ph));
   return{t,a:m.a.map(id=>ph(id)-lo),b:m.b.map(id=>ph(id)-lo)}}
 function hnet(r,m,h,st){
   if(isTeamT(st.t)){const x=g(tkey(r,m,0),h),y=g(tkey(r,m,1),h);if(x==null||y==null)return null;return[x-onHole(st.ta,h,r),y-onHole(st.tb,h,r)]}
@@ -366,11 +408,11 @@ function hnet(r,m,h,st){
   const x=side(m.a,st.a),y=side(m.b,st.b);return x==null||y==null?null:[x,y]}
 function mres(r,m){const hs={};if(!ok(m))return{bad:true,up:0,thru:0,fin:false,pa:0,pb:0,hs};
   const st=mst(r,m),O=ord(r),pts=+r.pts||0;let up=0,thru=0,closed=false;
-  for(let k=0;k<18&&!closed;k++){const h=O[k],n=hnet(r,m,h,st);if(!n)break;up+=n[0]<n[1]?1:n[0]>n[1]?-1:0;thru=k+1;hs[h]={up,na:n[0],nb:n[1]};if(Math.abs(up)>18-thru)closed=true}
-  const fin=closed||thru===18;let pa=0,pb=0;if(thru){if(up>0)pa=pts;else if(up<0)pb=pts;else pa=pb=pts/2}
-  return{up,thru,fin,pa,pb,hs,st}}
-const shortRes=x=>{if(x.bad)return'Set up';if(!x.thru)return'—';const a=Math.abs(x.up),left=18-x.thru;if(x.fin)return !x.up?'Halved':left?`${a}&amp;${left}`:`${a} UP`;return !x.up?'AS':`${a} UP`};
-const subRes=x=>x.bad?'matchup incomplete':x.fin?'final':x.thru?(Math.abs(x.up)&&Math.abs(x.up)===18-x.thru?'dormie · ':'')+'thru '+x.thru:'not started';
+  const L=O.length;for(let k=0;k<L&&!closed;k++){const h=O[k],n=hnet(r,m,h,st);if(!n)break;up+=n[0]<n[1]?1:n[0]>n[1]?-1:0;thru=k+1;hs[h]={up,na:n[0],nb:n[1]};if(Math.abs(up)>L-thru)closed=true}
+  const fin=closed||thru===L;let pa=0,pb=0;if(thru){if(up>0)pa=pts;else if(up<0)pb=pts;else pa=pb=pts/2}
+  return{up,thru,fin,pa,pb,hs,st,len:L}}
+const shortRes=x=>{if(x.bad)return'Set up';if(!x.thru)return'—';const a=Math.abs(x.up),left=(x.len||18)-x.thru;if(x.fin)return !x.up?'Halved':left?`${a}&amp;${left}`:`${a} UP`;return !x.up?'AS':`${a} UP`};
+const subRes=x=>x.bad?'matchup incomplete':x.fin?'final':x.thru?(Math.abs(x.up)&&Math.abs(x.up)===(x.len||18)-x.thru?'dormie · ':'')+'thru '+x.thru:'not started';
 const leadT=(m,x)=>x.up>0?sideT(m):x.up<0?1-sideT(m):-1;
 function allM(){const out=[];S.rounds.forEach((r,ri)=>r.groups.forEach((gp,gi)=>gp.m.forEach(m=>out.push({r,ri,gi,m,x:mres(r,m)}))));return out}
 function cup(){let fa=0,fb=0,pa=0,pb=0,tot=0,dec=0;
@@ -381,7 +423,7 @@ function records(){const R={};S.players.forEach(p=>R[p.id]={id:p.id,w:0,l:0,h:0,
   return Object.values(R).sort((a,b)=>b.pts-a.pts||b.w-a.w||b.mar-a.mar)}
 function skins(r){if(!r.skins||FMT[r.format].team)return null;const ids=rIds(r);if(!ids.length)return null;const stt=id=>r.sk[id]||'in';
   const el=ids.filter(id=>stt(id)==='in'),pay=ids.filter(id=>stt(id)!=='out'),k={};
-  if(r.skinsNet&&el.length){const ph=el.map(id=>Math.round(CH(r,id)*(+r.skinsAllow||0)/100)),lo=Math.min(...ph);el.forEach((id,i)=>k[id]=ph[i]-lo)}
+  if(r.skinsNet&&el.length){const ph=el.map(id=>whsRound(CHu(r,id)*(+r.skinsAllow||0)/100)),lo=Math.min(...ph);el.forEach((id,i)=>k[id]=ph[i]-lo)}
   const wins={},holes={};let carry=0,stop=false;
   ord(r).forEach(h=>{if(stop)return;const v=el.map(id=>{const x=g(ikey(r,id),h);return x==null?null:x-onHole(k[id]||0,h,r)});
     if(!el.length||v.some(x=>x==null)){if(r.skinsCarry)stop=true;return}
@@ -396,7 +438,7 @@ function money(){const N={};S.players.forEach(p=>N[p.id]={cup:0,sk:0,mvp:0});con
   return N}
 function settleList(ids,net){const cr=[],dr=[];ids.forEach((id,i)=>{const x=Math.round(net[i]*100)/100;if(x>0)cr.push([id,x]);else if(x<0)dr.push([id,-x])});
   cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let a=0,b=0;
-  while(a<dr.length&&b<cr.length){const m=Math.min(dr[a][1],cr[b][1]);out.push(`${nmc(dr[a][0])} pays ${nmc(cr[b][0])} ${fmt(m).replace('+','')}`);dr[a][1]-=m;cr[b][1]-=m;if(dr[a][1]<0.005)a++;if(cr[b][1]<0.005)b++}
+  while(a<dr.length&&b<cr.length){const m=Math.min(dr[a][1],cr[b][1]);out.push(`${nmc(dr[a][0])} pays ${nmc(cr[b][0])} ${fmt(m).replace('+','')}${vBtnR(dr[a][0],cr[b][0],m)}`);dr[a][1]-=m;cr[b][1]-=m;if(dr[a][1]<0.005)a++;if(cr[b][1]<0.005)b++}
   return out}
 
 /* ---------- pairings ---------- */
@@ -490,8 +532,8 @@ function renderCards(){const el=$('#cardv');const rs=S.rounds.filter(r=>r.groups
   h+=`<div class="scroll"><table><tr><th>Hole</th><th>Par</th><th>SI</th>${ks.map(k=>`<th class="ps">${k.label}</th>`).join('')}${ms.map((m,i)=>`<th class="ps">M${i+1}</th>`).join('')}</tr>`;
   const sumRow=(lab,hs)=>`<tr class="sum"><td>${lab}</td><td>${hs.reduce((a,x)=>a+(+r.course.par[x-1]||0),0)}</td><td></td>${ks.map(k=>{const v=hs.map(x=>g(k.k,x));return`<td class="ps">${v.every(x=>x!=null)?v.reduce((a,b)=>a+b,0):''}</td>`}).join('')}${ms.map(()=>'<td class="ps"></td>').join('')}</tr>`;
   O.forEach((x,i)=>{h+=`<tr><td class="h">${x}</td><td>${esc(r.course.par[x-1])}</td><td class="muted">${esc(r.course.si[x-1])}</td>${ks.map(k=>{const v=g(k.k,x),sk=s&&k.id&&s.holes[x]&&s.holes[x].who===k.id;return`<td class="ps"${sk?' title="won the skin" style="font-weight:700;text-decoration:underline"':''}>${v==null?'':v}</td>`}).join('')}${ms.map((m,j)=>{const q=res[j].hs[x];if(!q)return'<td class="ps"></td>';const lt=q.up>0?sideT(m):q.up<0?1-sideT(m):-1;return`<td class="ps" style="color:${lt<0?'var(--mute)':col(lt)};font-weight:700">${q.up?Math.abs(q.up)+' UP':'AS'}</td>`}).join('')}</tr>`;
-    if(i===8)h+=sumRow(O===O10?'In':'Out',O.slice(0,9))});
-  h+=sumRow(O===O10?'Out':'In',O.slice(9))+sumRow('Total',O)+'</table></div>';
+    if(i===8&&O.length>9)h+=sumRow(O===O10?'In':'Out',O.slice(0,9))});
+  h+=(O.length>9?sumRow(O===O10?'Out':'In',O.slice(9))+sumRow('Total',O):sumRow(r.nine==='front'?'Out':'In',O))+'</table></div>';
   h+=`<div class="note">${ms.map((m,i)=>`M${i+1}: ${sideNm(m.a)} vs ${sideNm(m.b)} · <b>${shortRes(res[i])}</b> (${subRes(res[i])})`).join('<br>')||'No matches in this group.'}${s?'<br>Underlined score = won the skin.':''}</div>`;
   h+=`<h3 class="cond" style="margin-top:22px">Post to GHIN</h3><div id="ghinbox"></div>`;
   el.innerHTML=h;
@@ -505,7 +547,32 @@ function renderMoney(){const N=money(),c=cup(),ids=S.players.map(p=>p.id);
   let h=`<p class="muted" style="margin:0 0 8px">${c.tot&&c.dec<c.tot?'As it stands right now (includes matches in progress). ':''}Buy-ins: Cup ${fmt(+S.money.cup||0)}, skins ${fmt(+S.money.skins||0)} a round, MVP ${fmt(+S.money.mvp||0)}.</p>`;
   h+=`<div class="scroll"><table><tr><th style="text-align:left">Player</th><th>Cup</th><th>Skins</th><th>MVP</th><th>Net</th></tr>${ids.map((id,i)=>`<tr><td style="text-align:left">${nmc(id)}</td><td class="${cls(N[id].cup)}">${fmt(N[id].cup)}</td><td class="${cls(N[id].sk)}">${fmt(N[id].sk)}</td><td class="${cls(N[id].mvp)}">${fmt(N[id].mvp)}</td><td class="h ${cls(net[i])}">${fmt(net[i])}</td></tr>`).join('')}</table></div>`;
   const st=settleList(ids,net);h+=`<h3 class="cond">Easiest way to settle</h3>${st.length?st.map(x=>`<div class="bet">${x}</div>`).join(''):'<p class="muted">Nothing owed yet.</p>'}`;
+  const sv=window.__cupSaved;
+  h+=`<h3 class="cond" style="margin-top:22px">When the trip is over</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="cupfin" style="background:var(--ink);color:var(--bg)">${sv?'Update this trip in history':'Finish trip & save to history'}</button><button class="btn" type="button" id="cupimg">Share results image</button></div><p class="muted" id="cupmsg">${sv?'Saved to history. Saving again replaces it with the current numbers.':'Saves each player\'s final net to your group\'s history and season standings (see the home page).'}</p><p class="muted"><a href="home.html">All games and season standings →</a></p>`;
   $('#moneyv').innerHTML=h}
+const cupNet=()=>{const N=money();return S.players.map(p=>({name:p.name||'Player',money:Math.round((N[p.id].cup+N[p.id].sk+N[p.id].mvp)*100)/100}))};
+const cupISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function cupLoadSaved(){try{for(let i=0;i<40&&!window.__history;i++)await new Promise(r=>setTimeout(r,500));if(!window.__history)return;const l=await window.__history.list();window.__cupSaved=l.find(x=>x&&x.id==='cup-'+CODE&&!x.deleted)||null;if(window.__cupSaved)try{renderMoney()}catch(e){}}catch(e){}}
+async function cupShare(){const c0=cup(),rows=cupNet().sort((a,b)=>b.money-a.money);
+  const W=1080,H=Math.max(1080,600+rows.length*86),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
+  g2.fillStyle='#14213d';g2.fillRect(0,0,W,H);
+  try{const img=new Image();img.src='logo-cup.png';await img.decode();g2.drawImage(img,64,56,150,150)}catch(e){}
+  g2.fillStyle='#fff';g2.font='700 76px "Barlow Condensed",Arial Narrow,sans-serif';g2.fillText(String(S.name||'Golf Trip Cup').slice(0,26),240,135);
+  g2.font='500 38px Inter,Arial,sans-serif';g2.fillStyle='rgba(255,255,255,.8)';g2.fillText(String(S.sub||'').slice(0,44),240,190);
+  const tn=t=>String(S.teams[t].name||('Team '+'AB'[t])).slice(0,14);
+  g2.font='800 88px Inter,Arial,sans-serif';g2.fillStyle=S.teams[0].color||'#c8102e';g2.fillText(half(c0.pa),80,340);g2.textAlign='right';g2.fillStyle=S.teams[1].color||'#1f4e9c';g2.fillText(half(c0.pb),W-80,340);
+  g2.font='600 40px Inter,Arial,sans-serif';g2.fillStyle='#fff';g2.fillText(tn(1),W-80,395);g2.textAlign='left';g2.fillText(tn(0),80,395);
+  let y=500;rows.forEach((r,k)=>{g2.fillStyle=k%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g2.fillRect(48,y-58,W-96,80);g2.fillStyle='#fff';g2.font='600 44px Inter,Arial,sans-serif';g2.fillText(`${k+1}. ${r.name}`.slice(0,24),80,y);
+    g2.textAlign='right';g2.fillStyle=r.money>0.004?'#7CE3A1':r.money<-0.004?'#FFA39A':'#fff';g2.fillText(fmt(r.money),W-80,y);g2.textAlign='left';y+=86});
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'golf-trip-cup-results.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:(S.name||'Golf Trip Cup')+' results'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#cupfin,#cupimg');if(!b)return;e.stopImmediatePropagation();
+  if(b.id==='cupimg'){b.textContent='Making image…';try{await cupShare()}finally{b.textContent='Share results image'}return}
+  if(!window.__history){alert('Can\'t reach the history right now.');return}
+  b.textContent='Saving…';const rec={id:'cup-'+CODE,game:'cup',gameName:S.name||'Golf Trip Cup',code:CODE,date:cupISO(),course:(S.sub||[...new Set(S.rounds.map(r=>r.course&&r.course.name).filter(Boolean))].join(', ')).slice(0,200),holes:S.rounds.length+' rounds',players:cupNet()};
+  try{await window.__history.add(rec);window.__cupSaved=rec;renderMoney();const m=document.getElementById('cupmsg');if(m)m.textContent='Saved to history. It now counts in the season standings on the home page.'}catch(err){b.textContent='Finish trip & save to history';alert('Couldn\'t save: '+err.message)}},true);
+cupLoadSaved();
 
 /* ---------- setup ---------- */
 const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${l}</option>`;
@@ -517,6 +584,9 @@ function renderSetup(){let h=`<fieldset ${orgOK?'':'disabled'} style="border:0;p
   h+=`<h3 class="cond">Players</h3><p class="muted" style="margin:0 0 8px">Handicap index from GHIN (plus handicaps as negative, e.g. -1.2). Each round works out course handicaps from its rating and slope.</p>
     <div style="display:grid;gap:6px">${S.players.map((p,i)=>`<div class="prow"><input data-p="players.${i}.name" data-ty="s" maxlength="20" value="${esc(p.name)}" aria-label="Name"><input data-p="players.${i}.idx" data-ty="n" data-blank="1" type="number" inputmode="decimal" step="0.1" min="-10" max="54" value="${esc(p.idx??'')}" aria-label="Index" placeholder="Index"><select data-p="players.${i}.team" data-ty="i" aria-label="Team">${opt(0,tn(0),p.team)}${opt(1,tn(1),p.team)}</select><button class="btn x" data-act="delp" data-i="${i}" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="addp">Add player</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select id="rxaddR" style="height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:16px;max-width:100%"><option value="">+ Add from roster…</option>${rosterList().filter(r=>!S.players.some(p=>rxKey(p.name)===rxKey(r.name))).map((r,k)=>`<option value="${esc(r.name)}">${esc(r.name)}${r.idx!=null?' · '+r.idx:''}</option>`).join('')}</select><button class="btn" data-act="rxsaveR">Save all players to the roster</button></div>
+    <details><summary>Venmo handles (for pay buttons on the Money tab)</summary><div style="display:grid;gap:6px">${S.players.map((p,i)=>`<div class="prow2"><span>${nmc(p.id)}</span><input data-p="players.${i}.venmo" data-ty="s" maxlength="40" placeholder="@handle" value="${esc(p.venmo?'@'+p.venmo:'')}" style="height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:16px"></div>`).join('')||'<span class="muted">Add players first.</span>'}</div></details>
+    <details id="rxmanR" ${rxOpenR?'open':''}><summary>Manage roster (${rosterList().length})</summary>${rosterList().map(p=>`<div class="rxm"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(p.name)} <span class="muted">${p.idx!=null?'· '+p.idx:''}${p.venmo?' · @'+esc(p.venmo):''}</span></span><button class="btn" data-act="rxdelR" data-n="${esc(p.name)}" style="flex:none;width:100px;justify-content:center">Remove</button></div>`).join('')||'<p class="muted">Nobody on the roster yet. Add players and tap Save all players to the roster.</p>'}<p class="muted">The roster is shared with every game. To update someone's index or Venmo, change it here and save again.</p></details>
     <details><summary>Add several at once</summary><p class="muted" style="margin:0 0 6px">One per line: name, index, team (A or B). Example: <code>Ed, 8.4, A</code></p><textarea id="bulk" rows="5" style="width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font:inherit"></textarea><button class="btn" data-act="bulk" style="margin-top:6px">Add these players</button></details>
     <p class="muted">${[0,1].map(t=>`${tn(t)}: ${S.players.filter(p=>(+p.team||0)===t).length}`).join(' · ')}</p>`;
   h+=`<h3 class="cond">Keep apart / keep together</h3><p class="muted" style="margin:0 0 8px">Used by Suggest groups. Keep apart = never in the same group (e.g. brothers). Keep together = same group (e.g. cart mates).</p>
@@ -543,7 +613,8 @@ function roundBox(r,ri){const f=FMT[r.format],ids=playing(r),P0=`rounds.${ri}`;
     <div class="fld"><label>Points per match</label>${inp(P0+'.pts',r.pts,'n','min="0" max="10" step="0.5"')}</div>
     <div class="fld"><label>${r.format==='scramble'?'Handicap: % of low player':r.format==='foursomes'?'Handicap: % of combined':'Handicap allowance %'}</label>${inp(P0+'.allow',r.allow,'n','min="0" max="100"')}</div>
     ${r.format==='scramble'?`<div class="fld"><label>Handicap: % of high player</label>${inp(P0+'.allow2',r.allow2,'n','min="0" max="100"')}</div>`:''}
-    <div class="fld"><label>Starting hole</label><select data-p="${P0}.start" data-ty="i">${opt(1,'Hole 1',r.start)}${opt(10,'Hole 10',r.start)}</select></div></div>`;
+    <div class="fld"><label>Holes</label><select data-p="${P0}.nine" data-ty="s">${opt('','18 holes',r.nine||'')}${opt('front','Front 9 only',r.nine||'')}${opt('back','Back 9 only',r.nine||'')}</select></div>
+    ${r.nine?'':`<div class="fld"><label>Starting hole</label><select data-p="${P0}.start" data-ty="i">${opt(1,'Hole 1',r.start)}${opt(10,'Hole 10',r.start)}</select></div>`}</div>${r.nine?'<p class="muted">Nine holes: matches are over 9 (they close out when a side is up by more than the holes left), and handicaps are halved and fall on this nine\'s hardest holes.</p>':''}`;
   h+=`<h3 class="cond" style="font-size:17px">Course</h3><div class="grid2"><div class="fld"><label>Course</label>${inp(P0+'.course.name',r.course.name,'s','maxlength="80"')}</div><div class="fld"><label>Tees</label>${(()=>{const l=r.course.tees||[],cur=l.findIndex(x=>teeKey(x.name)===teeKey(r.course.tee));if(!l.length)return inp(P0+'.course.tee',r.course.tee,'s','maxlength="20" placeholder="e.g. White"');
       return `<select data-teesel="${ri}">${cur<0?opt('','Pick tees…',''):''}${l.map((t,i)=>opt(i,esc(t.name)+(t.rating&&t.slope?` · ${t.rating} / ${t.slope}`:''),cur)).join('')}${opt('add','+ Add other tees…','')}</select>`})()}</div><div class="fld"><label>Course rating</label>${inp(P0+'.course.rating',r.course.rating,'n','min="50" max="85" step="0.1"')}</div><div class="fld"><label>Slope</label>${inp(P0+'.course.slope',r.course.slope,'n','min="55" max="155"')}</div></div>
     <div class="fld" style="margin-top:8px"><label>Pick a saved course</label><select data-cpick="${ri}">${opt('','Choose…','')}${allCourses().map((c,i)=>opt(i,esc(c.name)+(c.tees&&c.tees.length?' · '+c.tees.length+' tees':''),'')).join('')}</select></div>
@@ -573,7 +644,7 @@ function renderRules(){const li=a=>'<ul>'+a.filter(Boolean).map(x=>`<li>${x}</li
   let h=`<h3 class="cond">The Cup</h3>`+li([`Two teams: ${tn(0)} and ${tn(1)}. Every match is worth points; a win takes them all, a halved match splits them.`,c.tot?`${half(c.tot)} points are on the table. ${half(c.need)} wins the Cup. A tie (${half(c.tot/2)}–${half(c.tot/2)}) means nobody wins it.`:'',
     'Match play: the lower net score on a hole wins it. A match ends once one side is up by more holes than are left (for example 3&2).',
     'Handicaps: course handicap = index × slope ÷ 113 + (course rating − par), rounded. Strokes are given off the lowest player in each match, on the hardest holes first by stroke index.']);
-  S.rounds.forEach(r=>{const f=r.format;h+=`<h3 class="cond">${esc(r.name)}: ${FMT[f].l}</h3>`+li([r.course.name?`${esc(r.course.name)}${r.course.tee?' ('+esc(r.course.tee)+' tees)':''}, rating ${esc(r.course.rating)}, slope ${esc(r.course.slope)}, par ${parTot(r)}. Start on hole ${r.start}.`:'',`${half(+r.pts||0)} point${+r.pts===1?'':'s'} per match.`,
+  S.rounds.forEach(r=>{const f=r.format;h+=`<h3 class="cond">${esc(r.name)}: ${FMT[f].l}</h3>`+li([r.course.name?`${esc(r.course.name)}${r.course.tee?' ('+esc(r.course.tee)+' tees)':''}, rating ${esc(r.course.rating)}, slope ${esc(r.course.slope)}, par ${parTot(r)}. ${r.nine?(r.nine==='front'?'Front 9 only.':'Back 9 only.'):'Start on hole '+r.start+'.'}`:'',`${half(+r.pts||0)} point${+r.pts===1?'':'s'} per match.`,
     f==='singles'?`1 vs 1. Each player gets ${r.allow}% of course handicap, minus the lower player's. ${r.mode==='both'?'In a foursome each player plays both opponents (two matches each).':'In a foursome each player plays one opponent.'}`:
     f==='fourball'?`2 vs 2, each player plays their own ball; the better net score on each side counts. Each player gets ${r.allow}% of course handicap, off the lowest of the four.`:
     f==='foursomes'?`2 vs 2, partners alternate shots with one ball. Team handicap = ${r.allow}% of the partners' combined course handicaps; the higher team gets the difference.`:
@@ -621,6 +692,8 @@ document.addEventListener('change',e=>{const t=e.target;
     if(t.value==='add'){const n=(prompt('Tee name (e.g. Blue, Gold)')||'').trim().slice(0,20);if(!n){render();return}const rt=parseFloat(prompt('Course rating for '+n+' (e.g. 72.4)')||''),sl=parseInt(prompt('Slope for '+n+' (e.g. 131)')||'',10);
       r.course.tees=mergeTees(l,[{name:n,rating:isFinite(rt)?rt:null,slope:isFinite(sl)?sl:null}]);useTee(r,r.course.tees.find(x=>teeKey(x.name)===teeKey(n)))}
     else useTee(r,l[+t.value]);changed();render();return}
+  if(t.id==='rxaddR'){if(!orgOK||!t.value)return;const r=rosterList().find(x=>rxKey(x.name)===rxKey(t.value));if(!r)return;S.players.push({id:uid(),name:r.name,idx:r.idx,venmo:r.venmo||'',team:S.players.filter(p=>+p.team===0).length>S.players.filter(p=>+p.team===1).length?1:0});changed();render();return}
+  if(t.dataset.p&&/^players\.\d+\.venmo$/.test(t.dataset.p)){t.value=t.value.trim().replace(/^@/,'')}
   if(t.dataset.p){if(t.dataset.p!=='locked'&&!orgOK){render();return}if(t.dataset.p==='locked'&&!orgOK){render();return}
     const v=parseVal(t);if(v===undefined){render();return}setPath(t.dataset.p,v);
     {const mt=t.dataset.p.match(/^rounds\.(\d+)\.course\.(rating|slope)$/);if(mt){const r=S.rounds[+mt[1]],e=(r.course.tees||[]).find(x=>teeKey(x.name)===teeKey(r.course.tee));if(e)e[mt[2]]=v}}
@@ -645,7 +718,7 @@ document.addEventListener('click',async e=>{
   if(d.cr!=null){cr=+d.cr;cgi=0;render();return}
   if(d.cg!=null){cgi=+d.cg;render();return}
   if(d.go){hole=+d.go;keepView();render();return}
-  if(b.id==='prev'||b.id==='next'){const O=ord(S.rounds[pr]),i=O.indexOf(hole);hole=O[(i+(b.id==='next'?1:17))%18];keepView();render();window.scrollTo(0,0);return}
+  if(b.id==='prev'||b.id==='next'){const O=ord(S.rounds[pr]),i=O.indexOf(hole);hole=O[(Math.max(0,i)+(b.id==='next'?1:O.length-1))%O.length];keepView();render();window.scrollTo(0,0);return}
   if(d.op&&d.k){if(!canScore())return;const r=S.rounds[pr],k=d.k;if(!S.scores[k])S.scores[k]=E();let v=S.scores[k][hole-1];v=v==null?(+r.course.par[hole-1]||4):Math.max(1,Math.min(15,v+ +d.op));S.scores[k][hole-1]=v;changed();render();return}
   const act=d.act;if(!act)return;
   if(act==='clrh'){if(!canScore())return;const r=S.rounds[pr];gkeys(r,r.groups[pg]).forEach(k=>{if(S.scores[k.k])S.scores[k.k][hole-1]=null});changed();render();return}
@@ -672,6 +745,8 @@ document.addEventListener('click',async e=>{
         qq.msg=`<div class="note"><b>Found${sc.name?': '+esc(sc.name):''}.</b> Check the numbers against the card${w.length?':<br>'+w.map(esc).join('<br>'):'. Everything adds up.'}${srcLine(sc)}<br>Not saved to the course list yet. If this is the right course, tap <b>Save course</b> (it keeps every tee). If not, tap <b>Undo scan</b> and try adding the town and state.</div>`;changed();render()})
       .catch(err=>{qq.msg=`<p class="note">${esc(err.message||'Lookup failed.')}</p>`;render()});return}
     case'cdel':{const n=b.getAttribute('data-n');if(!confirm('Remove "'+n+'" from the course list for everyone?'))return;b.textContent='Removing…';deleteSharedCourse(n).then(()=>render());return}
+    case'rxsaveR':{const ps=S.players.filter(p=>p.name&&!/^Player \d+$/.test(p.name));if(!ps.length){alert('Add players first.');return}b.textContent='Saving…';Promise.all(ps.map(saveRosterPlayer)).then(r=>{b.textContent=r.every(Boolean)?'Saved to the roster':'Saved on this phone';setTimeout(()=>render(),1500)});return}
+    case'rxdelR':{const n=b.getAttribute('data-n');if(!confirm('Remove '+n+' from the roster for everyone?'))return;deleteRosterPlayer(n).then(()=>render());return}
     case'unscan':{const q=scanR[r.id];if(q&&q.prev){r.course=q.prev}scanR[r.id]={from:cFindR(r.course.name)?r.course.name:null};break}
     case'upr':[S.rounds[ri-1],S.rounds[ri]]=[S.rounds[ri],S.rounds[ri-1]];break;
     case'sugg':if(r.groups.some(gp=>gp.m.some(m=>{const x=mres(r,m);return x.thru}))&&!confirm('Scores exist for this round. Regroup anyway? Match scores for changed matchups will no longer count.'))return;suggest(ri);break;
@@ -693,6 +768,7 @@ let hashed=false;{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;hash
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)){tab=h;render()}});
 window.__DEF=JSON.parse(JSON.stringify(DEF));
 loadSharedCourses(()=>{if(tab==='setup')render(true)});
+loadRoster(()=>{if(tab==='setup')render(true)});
 render();
 const slow=setTimeout(()=>{$('#note').textContent='Can\'t reach saved scores yet. Check your connection.'},10000);
 (async()=>{
