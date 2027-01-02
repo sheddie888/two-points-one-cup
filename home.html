@@ -49,6 +49,7 @@ tr.br td{color:var(--mute);font-size:14px;padding-top:4px;padding-bottom:4px}tr.
 <p class="sub">Pick a game, or check the season standings.</p>
 <div class="games">
   <a class="game" href="index.html"><img src="logo-2p1c.png" alt=""><b class="cond">Two Points One Cup</b><span>4 players · rotating partners</span></a>
+  <a class="game" href="sixes.html"><img src="logo-sixes.png" alt=""><b class="cond">Sixes</b><span>4 players · partners every 6</span></a>
   <a class="game" href="531.html"><img src="logo-531.png" alt=""><b class="cond">5-3-1</b><span>3 players · points a hole</span></a>
   <a class="game" href="wolf.html"><img src="logo-wolf.png" alt=""><b class="cond">Wolf</b><span>4 to 6 players</span></a>
   <a class="game" href="nassau.html"><img src="logo-nassau.png" alt=""><b class="cond">Nassau</b><span>1 v 1 or 2 v 2 · presses</span></a>
@@ -58,7 +59,7 @@ tr.br td{color:var(--mute);font-size:14px;padding-top:4px;padding-bottom:4px}tr.
 <h2 class="cond">Season standings</h2>
 <div class="row">
   <div class="fld"><label for="yr">Season</label><select id="yr"></select></div>
-  <div class="fld"><label for="gm">Game</label><select id="gm"><option value="">All games</option><option value="2p1c">Two Points One Cup</option><option value="531">5-3-1</option><option value="wolf">Wolf</option><option value="nassau">Nassau</option><option value="cup">Golf Trip Cup</option></select></div>
+  <div class="fld"><label for="gm">Game</label><select id="gm"><option value="">All games</option><option value="2p1c">Two Points One Cup</option><option value="sixes">Sixes</option><option value="531">5-3-1</option><option value="wolf">Wolf</option><option value="nassau">Nassau</option><option value="cup">Golf Trip Cup</option></select></div>
 </div>
 <div class="scroll"><table id="ledger"></table></div>
 <p class="muted" id="lnote">Loading…</p>
@@ -75,8 +76,8 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>{const a=Math.abs(Math.round(v*100)/100);return(v<-0.004?'−$':v>0.004?'+$':'$')+(a%1?a.toFixed(2):a)};
 const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
-const GN={'2p1c':'Two Points One Cup','531':'5-3-1',wolf:'Wolf',nassau:'Nassau',cup:'Golf Trip Cup'};
-const PAGE={'2p1c':'index.html','531':'531.html',wolf:'wolf.html',nassau:'nassau.html',cup:'ryder.html'};
+const GN={'2p1c':'Two Points One Cup',sixes:'Sixes','531':'5-3-1',wolf:'Wolf',nassau:'Nassau',cup:'Golf Trip Cup'};
+const PAGE={'2p1c':'index.html',sixes:'sixes.html','531':'531.html',wolf:'wolf.html',nassau:'nassau.html',cup:'ryder.html'};
 const key=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
 let fs=null,H=[],open={};
 try{const cfg=window.FIREBASE_CONFIG;if(cfg&&cfg.projectId)fs=getFirestore(initializeApp(cfg))}catch(e){}
