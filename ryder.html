@@ -231,7 +231,7 @@ async function boot(){
   unlocked=!pinHash||ls.get('cup-pin-'+code)===pinHash;
   const bar=$('#rbar');bar.style.display='flex';
   const share=url.origin+url.pathname+'?r='+code;
-  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Trip ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other trip</button></span>`;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Trip ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">New or join trip</button></span>`;
     $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:document.title,text:'Trip '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
     $('#oth').onclick=()=>{url.searchParams.delete('r');url.searchParams.set('pick','1');location.href=url.toString()};
     const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('cup-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};

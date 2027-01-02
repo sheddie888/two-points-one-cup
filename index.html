@@ -212,9 +212,11 @@ a.vm{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;margi
   <div class="fld"><label for="start">Starting hole</label><select id="start"><option value="1">Hole 1</option><option value="10">Hole 10</option></select></div>
   <div class="fld" style="margin-top:10px"><label for="pmode">Partners after the first six</label><select id="pmode"><option value="rule">By the rule: best and worst gross on the last hole partner up</option><option value="manual">Pick them myself</option></select></div><div id="drawbox"></div><div id="teams" style="display:grid;gap:10px;margin-top:10px"></div>
   <p class="muted" id="teamnote"></p>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px">
-    <button class="btn" id="newround">New round (reset everything)</button>
-    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear all scores, names and settings?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
+  <h3 class="cond" style="margin-top:32px">Start over</h3>
+  <p class="muted" style="margin:0 0 8px">Wipes every score in this round so you can replay it. Players, strokes, stakes and course stay. For a different group, tap <b>New or join round</b> at the top instead.</p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <button class="btn warn" id="newround">Clear all scores</button>
+    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear every score?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
   </div>
 </section>
 <section id="v-rules" hidden>
@@ -282,7 +284,7 @@ async function boot(){
   unlocked=!pinHash||ls.get('2p1c-pin-'+code)===pinHash;
   const bar=$('#rbar');bar.style.display='flex';
   const share=url.origin+url.pathname+'?r='+code;
-  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">New or join round</button></span>`;
     $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Two Points One Cup',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
     $('#oth').onclick=()=>{url.searchParams.delete('r');url.searchParams.set('pick','1');location.href=url.toString()};
     const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('2p1c-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
@@ -701,7 +703,7 @@ document.addEventListener('click',e=>{
     v=v==null?par:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
   else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
   else if(b.id==='no'){$('#confirm').style.display='none';return}
-  else if(b.id==='yes'){S=Object.assign(clone(DEF),{course:S.course});hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
+  else if(b.id==='yes'){S.scores=[E(),E(),E(),E()];hole=HL()[0];tab='play';$('#confirm').style.display='none';changed();render();return}
   else return;
   try{localStorage.setItem('h2p1c',hole)}catch(x){}render();
 });

@@ -196,9 +196,11 @@ a.vm{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;margi
   <div class="tg"><label for="carry">Tied holes carry over (next decided hole is worth more)</label><input type="checkbox" id="carry"></div>
   <div class="tg" id="lastRow"><label for="last" id="lastLbl">Holes 17 and 18: the player in last place is the wolf</label><input type="checkbox" id="last"></div>
   <div class="tg"><label for="bird">Birdies double the hole (gross birdie by anyone on the winning side)</label><input type="checkbox" id="bird"></div>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px">
-    <button class="btn" id="newround">New round (reset everything)</button>
-    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear all scores, names and settings?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
+  <h3 class="cond" style="margin-top:32px">Start over</h3>
+  <p class="muted" style="margin:0 0 8px">Wipes every score in this round so you can replay it. Players, strokes, stakes and course stay. For a different group, tap <b>New or join round</b> at the top instead.</p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <button class="btn warn" id="newround">Clear all scores</button>
+    <span id="confirm" style="display:none;gap:8px;align-items:center"><span style="font-size:14px">Clear every score?</span><button class="btn warn" id="yes">Reset</button><button class="btn" id="no">Keep</button></span>
   </div>
 </section>
 <section id="v-card" hidden><h2 class="cond">Card</h2><p class="muted" style="margin:0 0 8px">W marks the wolf; the pick column shows the partner or lone/blind. $ columns are each player's units on that hole.</p><div class="scroll"><table id="card"></table></div><h3 class="cond" style="margin-top:22px">Post to GHIN</h3><div id="ghinbox"></div>
@@ -266,7 +268,7 @@ async function boot(){
   unlocked=!pinHash||ls.get('wolf-pin-'+code)===pinHash;
   const bar=$('#rbar');bar.style.display='flex';
   const share=url.origin+url.pathname+'?r='+code;
-  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">Other round</button></span>`;
+  const drawBar=()=>{bar.innerHTML=`<span><b class="cond" style="font-size:20px">Round ${code}</b> <span class="muted">${pinHash?(unlocked?'· you can enter scores':'· view only'):''}</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">${pinHash&&!unlocked?'<button class="btn" id="unl">Enter PIN</button>':''}<button class="btn" id="shr">Share link</button><button class="btn" id="oth">New or join round</button></span>`;
     $('#shr').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Wolf',text:'Round '+code,url:share});else{await navigator.clipboard.writeText(share);$('#shr').textContent='Link copied'}}catch(e){}};
     $('#oth').onclick=()=>{url.searchParams.delete('r');url.searchParams.set('pick','1');location.href=url.toString()};
     const u=$('#unl');if(u)u.onclick=async()=>{const p=prompt('Scorer PIN');if(!p)return;const h=await sha(code+':'+p.trim());if(h===pinHash){ls.set('wolf-pin-'+code,h);location.reload()}else alert('Wrong PIN')}};
@@ -599,7 +601,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.op&&canWrite){const i=+b.dataset.i,h=hole-1;let v=S.scores[i][h];v=v==null?S.course.par[h]:Math.max(1,Math.min(15,v+ +b.dataset.op));S.scores[i][h]=v;changed();render();return}
   else if(b.id==='newround'){$('#confirm').style.display='inline-flex';return}
   else if(b.id==='no'){$('#confirm').style.display='none';return}
-  else if(b.id==='yes'){S=Object.assign(clone(DEF),{course:S.course});hole=1;tab='setup';$('#confirm').style.display='none';changed();render();return}
+  else if(b.id==='yes'){S.scores=S.scores.map(()=>E());S.picks=Array(18).fill(null);hole=HL()[0];tab='play';$('#confirm').style.display='none';changed();render();return}
   else if(onClick(b)===false)return;
   else {if(canWrite)changed()}
   try{localStorage.setItem(LSKEY,hole)}catch(x){}render();
