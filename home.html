@@ -41,12 +41,16 @@ tr.br td{color:var(--mute);font-size:14px;padding-top:4px;padding-bottom:4px}tr.
 .rd .act{display:flex;gap:8px;margin-top:8px}
 .btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .btn.warn{border-color:var(--dn);color:var(--dn)}
+.sharebar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}.sharebar .btn{min-height:44px}
+#qrbox{margin:0 0 16px;padding:14px;border:1px solid var(--line);border-radius:14px;text-align:center}#qr{display:inline-block;padding:12px;background:#fff;border-radius:10px}#qr img,#qr canvas{display:block}
 </style>
 </head>
 <body>
 <main>
 <h1 class="cond" style="display:flex;align-items:center;gap:12px"><img src="logo-home.png" alt="" style="width:52px;height:52px">Golf Games</h1>
 <p class="sub">Pick a game, or check the season standings.</p>
+<div class="sharebar"><button class="btn" type="button" id="shr">Share with friends</button><button class="btn" type="button" id="cpy">Copy link</button><button class="btn" type="button" id="qrb">Show QR code</button></div>
+<div id="qrbox" hidden><div id="qr"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAAEoAQAAAADDfFG0AAACFElEQVR4Xu2aW6rDMAxErdL9b9mXeciV21voAmZCIST9GvQ4klN7/aDHD/9Z+ddR/Go91yrdI9Bqr9q1dq21cd9v4tfwi07Bm8IdvKJZ/PlN/Jp+waut4IJLuBBkDDi5Gb9aH04wsBhpzkYofl3xdbSLEUWnanTO+HX5ZWfkEGqYSpmbQOJrimVK1nxefrMTXyO+XnmHu441GWjFr5aJi0apwAPB3Bn5IP1x6tnJiAKPxshSbwRj6UcpS3yNTGPeVXU/xA1pDAiGhzs88ZLnIQMXqxZJX7HVOZr4+qjkSjyA/aq90TWLrZOWxa8jWMMfyaKRoglDloUnLr+MEYceBBK2Cjfxa+ZjcbZ+mTbmoAb95OPk1QYJjdkCC1KF5+7wxNUftR70gM2NThNYO5b4mnzPxmiUJ7F60zqwNfk48lFU7wyce2jRffh+6iGGoDGCVs6P5C/vdrLPGXrAFzjTG2jMQ3yipXTm7VvzRMgnHmyRWlP4nCj1656HhKfFRY5iS1TRnTJ+vc2PKPO2ynih+gWSxZv0xzFvn029Tx8ZYSr6fUoUvyZPeLo23p89WBNs9l/vfK8K38dDvY4W9NO1xNfIRy5X3RX99QRXYXrMSTx+XX61mucF9VzpKMTi16hfQz7ZFnzpc4qcD13i+dDpkETUPiWSXVTiqzW+8jpfe2n87sPH9Mep+VXJdyW+/q33XxW/Wn92NAgriaOiUAAAAABJRU5ErkJggg==" alt="QR code for the Golf Games home page" width="220" height="220"></div><p class="muted">Friends point their phone camera at this to open the page. Then Share → Add to Home Screen to keep it.</p></div>
 <div class="games">
   <a class="game" href="index.html"><img src="logo-2p1c.png" alt=""><b class="cond">Two Points One Cup</b><span>4 players · rotating partners</span></a>
   <a class="game" href="sixes.html"><img src="logo-sixes.png" alt=""><b class="cond">Sixes</b><span>4 players · partners every 6</span></a>
@@ -69,6 +73,12 @@ tr.br td{color:var(--mute);font-size:14px;padding-top:4px;padding-bottom:4px}tr.
 <p class="muted">A round shows up here after someone taps <b>Finish round &amp; save to history</b> on its Money tab. Tap Remove to take a practice round or a mistake out of the standings.</p>
 </main>
 <script src="config.js"></script>
+<script>
+{const U=location.origin+location.pathname.replace(/[^/]*$/,"")+"home.html",T="Golf Games: our scoring apps and season standings";
+ document.getElementById("shr").onclick=async()=>{try{if(navigator.share){await navigator.share({title:"Golf Games",text:T,url:U});return}}catch(e){if(e&&e.name==="AbortError")return}document.getElementById("cpy").click()};
+ document.getElementById("cpy").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(U);b.textContent="Copied!"}catch(x){prompt("Copy this link:",U)}setTimeout(()=>b.textContent="Copy link",1800)};
+ document.getElementById("qrb").onclick=e=>{const box=document.getElementById("qrbox");box.hidden=!box.hidden;e.currentTarget.textContent=box.hidden?"Show QR code":"Hide QR code"};}
+</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getFirestore,collection,getDocs,doc,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
