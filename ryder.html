@@ -355,7 +355,8 @@ const rxLS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch
 const rxE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rxKey=n=>String(n||'').trim().toLowerCase();
 let ROSTER=rxLS.get('golf-roster')||[];
-const rosterList=()=>ROSTER.filter(p=>p&&p.name&&!p.deleted).sort((a,b)=>a.name.localeCompare(b.name));
+const rxLast=n=>{const w=String(n||'').trim().split(/\s+/).filter(x=>!/^(jr|sr|ii|iii|iv)\.?$/i.test(x));return (w.length?w[w.length-1]:'').toLowerCase()};
+const rosterList=()=>ROSTER.filter(p=>p&&p.name&&!p.deleted).sort((a,b)=>rxLast(a.name).localeCompare(rxLast(b.name))||a.name.localeCompare(b.name));
 const rxFind=n=>rosterList().find(p=>rxKey(p.name)===rxKey(n));
 async function loadRoster(after){try{await (window.__fbReady||Promise.resolve());if(!window.__players)return;const l=await window.__players.list();if(Array.isArray(l)){ROSTER=l.filter(p=>p&&p.name);rxLS.set('golf-roster',ROSTER);after&&after()}}catch(e){}}
 const rxIdx=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace('+','-'));return isFinite(n)?Math.max(-10,Math.min(54,n)):null};
@@ -555,7 +556,7 @@ const cupISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMont
 async function cupLoadSaved(){try{for(let i=0;i<40&&!window.__history;i++)await new Promise(r=>setTimeout(r,500));if(!window.__history)return;const l=await window.__history.list();window.__cupSaved=l.find(x=>x&&x.id==='cup-'+CODE&&!x.deleted)||null;if(window.__cupSaved)try{renderMoney()}catch(e){}}catch(e){}}
 async function cupShare(){const c0=cup(),N=money(),R=Object.fromEntries(records().map(q=>[q.id,q])),ids=S.players.map(p=>p.id),net=id=>N[id].cup+N[id].sk+N[id].mvp;
   const order=ids.slice().sort((a,b)=>net(b)-net(a)),st=settleList(ids,ids.map(net)).map(x=>String(x).replace(/<a[\s\S]*$/,'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&'));
-  const W=1080,rh=62,H=Math.max(1080,560+order.length*rh*2+st.length*48+260),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
+  const W=1080,rh=62,H=Math.max(5000,560+order.length*rh*2+st.length*48+400),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
   g2.fillStyle='#14213d';g2.fillRect(0,0,W,H);g2.fillStyle='rgba(255,255,255,.08)';g2.fillRect(0,0,W,250);
   try{const img=new Image();img.src='logo-cup.png';await img.decode();g2.drawImage(img,56,48,150,150)}catch(e){}
   g2.fillStyle='#fff';g2.font='700 76px "Barlow Condensed",Arial Narrow,sans-serif';g2.fillText(String(S.name||'Golf Trip Cup').slice(0,26),236,126);

@@ -344,11 +344,14 @@ function x2Golf(){return xActive().map(i=>{let g=0,n=0,p=0,net=0,bir=0,par=0,f=0
   return{i,g,n,tp:g-p,net,ntp:net-p,bir,par,f:fb===9?f:null,b:bb===9?bk:null}})}
 /* canvas helpers */
 function x2Canvas(W,H,color){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,W,H);return{c,g}}
-function x2Table(g,y,W,heads,rows,opt={}){const x0=48,nameW=opt.nameW||300,cw=(W-96-nameW)/Math.max(1,heads.length),rh=opt.rh||62;
-  g.font='600 28px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.65)';g.textAlign='right';heads.forEach((h,k)=>g.fillText(h,x0+nameW+cw*(k+1)-12,y));g.textAlign='left';y+=20;
+function x2Table(g,y,W,heads,rows,opt={}){const x0=48,nameW=opt.nameW||(heads.length>=5?210:heads.length===4?260:300),fs=heads.length>=5?30:34,cw=(W-96-nameW)/Math.max(1,heads.length),rh=opt.rh||62;
+  g.font='600 28px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.65)';
+  const split=h=>{if(g.measureText(h).width<=cw-14)return[h];const w=String(h).split(' ');if(w.length<2)return[h];let best=[h],bw=1e9;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(b).width);if(m<bw){bw=m;best=[a,b]}}return best};
+  const hl=heads.map(split);if(hl.some(x=>x.length>1))y+=34;
+  g.textAlign='right';hl.forEach((ls,k)=>{const xx=x0+nameW+cw*(k+1)-12;if(ls.length>1){g.fillText(ls[0],xx,y-34);g.fillText(ls[1],xx,y)}else g.fillText(ls[0],xx,y)});g.textAlign='left';y+=20;
   rows.forEach((r,ri)=>{g.fillStyle=ri%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.09)';g.fillRect(x0,y,W-96,rh);const ty=y+rh/2+12;
-    g.fillStyle='#fff';g.font='600 34px Inter,Arial,sans-serif';let nm=String(r.name);while(g.measureText(nm).width>nameW-24&&nm.length>3)nm=nm.slice(0,-2)+'…';g.fillText(nm,x0+16,ty);
-    g.textAlign='right';r.cells.forEach((v,k)=>{const money=typeof v==='object'&&v&&'m' in v,val=money?v.m:v;g.font=(money&&k===r.cells.length-1?'700 ':'500 ')+'34px Inter,Arial,sans-serif';
+    g.fillStyle='#fff';g.font=`600 ${fs}px Inter,Arial,sans-serif`;let nm=String(r.name);while(g.measureText(nm).width>nameW-24&&nm.length>3)nm=nm.slice(0,-2)+'…';g.fillText(nm,x0+16,ty);
+    g.textAlign='right';r.cells.forEach((v,k)=>{const money=typeof v==='object'&&v&&'m' in v,val=money?v.m:v;g.font=(money&&k===r.cells.length-1?'700 ':'500 ')+fs+'px Inter,Arial,sans-serif';
       g.fillStyle=money?(val>0.004?'#7CE3A1':val<-0.004?'#FFA39A':'#fff'):'#fff';g.fillText(money?x2fmt(val):String(val??'·'),x0+nameW+cw*(k+1)-12,ty)});g.textAlign='left';y+=rh});
   return y}
 function x2Head(g,y,t){g.fillStyle='#e8b93b';g.font='700 40px "Barlow Condensed",Arial Narrow,sans-serif';g.fillText(t.toUpperCase(),48,y);return y+58}
@@ -359,7 +362,7 @@ async function x2Share(){const m=xMoney(),act=xActive().slice().sort((a,b)=>(m[b
   const lines=(d.lines||[]).map(x2plain);if(sk){const w=Object.entries(sk.wins).sort((a,b)=>b[1]-a[1]);lines.push(`Skins (${S.sk.net?'net':'gross'}, ${x2fmt(sk.per).replace('+','')} each): `+(w.length?w.map(([i,n])=>`${pname(+i)} ${n}`).join(', '):'none won'))}
   const golfOn=gf.some(x=>x.n),full18=!nineOn()&&gf.some(x=>x.f!=null&&x.b!=null);
   const est=130+300+act.length*70+80+act.length*62+lines.length*84+(golfOn?120+act.length*62:0)+(st.length?110+st.length*44:0)+80;
-  const {c,g}=x2Canvas(W,Math.max(1080,est),GAME.color);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,W,250);
+  const {c,g}=x2Canvas(W,Math.max(5000,est),GAME.color);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,W,250);
   try{const img=new Image();img.src=GAME.logo;await img.decode();g.drawImage(img,56,48,150,150)}catch(e){}
   g.fillStyle='#fff';g.font='700 80px "Barlow Condensed",Arial Narrow,sans-serif';g.fillText(GAME.name,236,126);
   g.font='500 36px Inter,Arial,sans-serif';g.fillStyle='rgba(255,255,255,.85)';g.fillText([(S.course&&S.course.name)||'',new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),nineOn()?(S.nine==='front'?'Front 9':'Back 9'):''].filter(Boolean).join(' · ').slice(0,46),236,182);
@@ -371,7 +374,7 @@ async function x2Share(){const m=xMoney(),act=xActive().slice().sort((a,b)=>(m[b
   if(golfOn){y+=20;y=x2Head(g,y,'The golf');const heads=full18?['Out','In','Gross','Net','Birdies']:['Gross','To par','Net','Birdies'];
     const tp=v=>v===0?'E':v>0?'+'+v:'−'+Math.abs(v);
     y=x2Table(g,y,W,heads,act.map(i=>{const x=gf.find(z=>z.i===i),part=x.n<HL().length?` (${x.n})`:'';return{name:pname(i),cells:full18?[x.f??'·',x.b??'·',x.n?`${x.g} ${tp(x.tp)}`:'·',x.n?x.net:'·',x.bir]:[x.n?x.g+part:'·',x.n?tp(x.tp):'·',x.n?x.net:'·',x.bir]}}),{nameW:full18?260:300})+40}
-  if(st.length){y+=10;y=x2Head(g,y,'Settle up')+24;g.font='500 34px Inter,Arial,sans-serif';g.fillStyle='#fff';st.forEach(s=>{g.fillText(`${pname(s.from)} pays ${pname(s.to)} ${x2fmt(s.m).replace('+','')}`,56,y);y+=48})}
+  if(st.length){y+=10;y=x2Head(g,y,'Settle up')+4;g.font='500 34px Inter,Arial,sans-serif';g.fillStyle='#fff';st.forEach(s=>{g.fillText(`${pname(s.from)} pays ${pname(s.to)} ${x2fmt(s.m).replace('+','')}`,56,y);y+=48})}
   const out=document.createElement('canvas');out.width=W;out.height=Math.min(c.height,Math.max(1080,y+40));out.getContext('2d').drawImage(c,0,0);
   const blob=await new Promise(r=>out.toBlob(r,'image/png'));const file=new File([blob],`${GAME.key}-results.png`,{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:GAME.name+' results'});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -396,14 +399,16 @@ const x2rand=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0
 const x2shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=x2rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const x2DrawHelp={rot:'Draws who partners whom on each six.',nassau:'Draws the two teams.',wolf:'Draws the tee order (who is wolf first).'};
 let x2DrawMsg='';
-function x2DrawOnce(){if(DRAW==='rot')S.teams=x2shuf([1,2,3]);else if(DRAW==='nassau')S.partner=1+x2rand(3);else if(DRAW==='wolf')S.order=x2shuf(S.order.slice())}
+const x2Rule=()=>!!(window.__pairRule&&window.__pairRule());
+function x2DrawOnce(){if(DRAW==='rot'){if(x2Rule())S.teams[0]=1+x2rand(3);else S.teams=x2shuf([1,2,3])}else if(DRAW==='nassau')S.partner=1+x2rand(3);else if(DRAW==='wolf')S.order=x2shuf(S.order.slice())}
 function x2DrawText(){const pn=i=>x2E(pname(i)),pair=(A,B)=>`<b>${A.map(pn).join(' &amp; ')}</b> vs <b>${B.map(pn).join(' &amp; ')}</b>`;
+  if(DRAW==='rot'&&x2Rule()){const p=+S.teams[0],B=[1,2,3].filter(x=>x!==p);return `${nineOn()?'Set':'Six'} 1: ${pair([0,p],B)}<br><span class="muted">After that, best and worst gross on the last hole of each six partner up.</span>`}
   if(DRAW==='rot')return [0,1,2].map(k=>{const p=+S.teams[k],B=[1,2,3].filter(x=>x!==p);return `${nineOn()?'Set':'Six'} ${k+1}: ${pair([0,p],B)}`}).join('<br>');
   if(DRAW==='nassau'){const p=+S.partner,B=[1,2,3].filter(x=>x!==p);return pair([0,p],B)}
   if(DRAW==='wolf')return 'Tee order: '+S.order.map((i,k)=>`${k+1}. <b>${pn(i)}</b>`).join(' · ');return''}
 function renderX2Draw(){const el=document.getElementById('drawbox');if(!el||!DRAW)return;if(DRAW==='nassau'&&S.mode==='singles'){el.innerHTML='';return}
   if(el.querySelector('#x2draw')&&el.dataset.busy)return;
-  el.innerHTML=`<div class="x2draw"><button class="btn" type="button" id="x2draw" ${canWrite?'':'disabled'}>🎲 Random draw</button><span class="muted">${x2DrawHelp[DRAW]}</span></div>${x2DrawMsg?`<div class="x2drawres">${x2DrawMsg}</div>`:''}`}
+  el.innerHTML=`<div class="x2draw"><button class="btn" type="button" id="x2draw" ${canWrite?'':'disabled'}>🎲 Random draw</button><span class="muted">${DRAW==='rot'&&x2Rule()?'Draws the partners for the first six.':x2DrawHelp[DRAW]}</span></div>${x2DrawMsg?`<div class="x2drawres">${x2DrawMsg}</div>`:''}`}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#x2draw');if(!b)return;e.stopImmediatePropagation();if(!canWrite)return;
   const any=S.scores.some(r=>r.some(v=>v!=null));if(any&&!confirm('Scores are already entered. Redraw the teams anyway? Holes already played will be rescored with the new teams.'))return;
   const box=document.getElementById('drawbox');box.dataset.busy='1';b.disabled=true;
@@ -611,7 +616,8 @@ const rxLS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch
 const rxE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rxKey=n=>String(n||'').trim().toLowerCase();
 let ROSTER=rxLS.get('golf-roster')||[];
-const rosterList=()=>ROSTER.filter(p=>p&&p.name&&!p.deleted).sort((a,b)=>a.name.localeCompare(b.name));
+const rxLast=n=>{const w=String(n||'').trim().split(/\s+/).filter(x=>!/^(jr|sr|ii|iii|iv)\.?$/i.test(x));return (w.length?w[w.length-1]:'').toLowerCase()};
+const rosterList=()=>ROSTER.filter(p=>p&&p.name&&!p.deleted).sort((a,b)=>rxLast(a.name).localeCompare(rxLast(b.name))||a.name.localeCompare(b.name));
 const rxFind=n=>rosterList().find(p=>rxKey(p.name)===rxKey(n));
 async function loadRoster(after){try{await (window.__fbReady||Promise.resolve());if(!window.__players)return;const l=await window.__players.list();if(Array.isArray(l)){ROSTER=l.filter(p=>p&&p.name);rxLS.set('golf-roster',ROSTER);after&&after()}}catch(e){}}
 const rxIdx=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace('+','-'));return isFinite(n)?Math.max(-10,Math.min(54,n)):null};
